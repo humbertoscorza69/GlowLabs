@@ -1,0 +1,85 @@
+# Registro de decisiones
+
+## ADR-009 — ACEPTADO: alcance operativo definitivo para el piloto
+
+El propietario confirma: su PC Windows será el servidor; la socia accede solo por navegador con login. Se ELIMINA la instalación local macOS, no se aplaza. No se realizan builds, scripts POSIX, CI ni despliegue específicos Linux en este alcance. El sistema de un futuro servidor se decidirá aparte. Las menciones anteriores a estas plataformas son históricas y quedan sustituidas por esta decisión. Se mantienen modularidad, backup/export y pruebas de cliente Safari/Chrome.
+
+Claude Code con OAuth oficial elegido para pruebas; no tratarlo como una cuenta compartida ni reabrir esa elección como bloqueo genérico. Queda la comprobación técnica del login y ejecución, sin extraer tokens. Apify: presupuesto tentativo 20 USD/mes. Docker Desktop detectado en Inicio; verificar motor/Compose existente antes de instalar nada. No hay aplicación implementada ni acceso remoto habilitado.
+
+Sustituye ADR-008 y los requisitos previos de instalación Mac/objetivo Linux para este alcance. La confirmación es explícita del propietario en esta sesión.
+
+## Revisión de topología — 2026-11-25, seguimiento
+
+ADR-008 — PROPUESTO COMO NUEVA PRIORIDAD por el propietario: PC Windows como servidor inicial, socia con navegador y cuenta propia de GlowLabs, futuro servidor Linux. Recomendación técnica favorable para el piloto. Esto aplazaría la instalación completa macOS y su puerta de aceptación, manteniendo pruebas Safari/Chrome en Mac y portabilidad de código hacia Linux. Es una revisión explícita del requisito anterior, no una afirmación de que acceso web equivale a ejecución local. Hasta resolver esta propuesta, las exigencias previas de instalación Mac quedan como alcance a revisar, no como trabajo urgente a duplicar.
+
+Acceso propuesto: HTTPS autenticado mediante túnel con control de acceso, o VPN privada; proveedor, dominio y condiciones pendientes. No se autoriza con esta conversación abrir puertos ni activar acceso remoto. Preparar recuperación tras reinicios, backups externos al disco de trabajo, límites de render y medición de subida de Internet. Si PC/Internet se detienen, la instancia no estará disponible.
+
+Confirmado por propietario: Claude Code con login OAuth oficial como integración elegida; no API keys IA. No implica retirar Codex sin decisión adicional. OAuth resuelve el método de autenticación, no por sí solo las condiciones de uso por varios usuarios; revisar principal de ejecución y contrato antes de habilitar tareas compartidas. No extraer tokens.
+
+Confirmado por propietario: cuenta Apify existente, presupuesto tentativo de 20 USD/mes. No se han verificado saldo, plan ni consumo. Proponer reservas por run, alertas y bloqueo de nuevos runs al agotar presupuesto; el precio y límites del Actor se validarán antes de ejecutar. No es autorización para gastar ahora.
+
+Docker: el propietario confirma instalación y una segunda inspección encuentra `Docker Desktop` en Get-StartApps (AppID Docker.DockerForWindows.Settings). CLI/motor/Compose siguen pendientes de verificación. Sustituye cualquier interpretación anterior de “Docker no instalado”.
+
+## Confirmadas por el propietario
+- Desarrollo Windows 11; ejecución local completa en Windows y macOS para pruebas; interfaz exclusivamente web; producción futura Linux.
+- MVP Instagram; arquitectura multi-tenant y ampliable a SaaS.
+- Edición automática en dos modos; revisión, comentarios y feedback, sin editor manual.
+- Aprobación humana antes de publicar.
+- Automatización programada y tareas manuales coexistentes.
+- Claude Code/Codex CLI con sesiones oficiales locales, sin API keys de IA en MVP; Meta OAuth es independiente.
+- Skills bajo demanda, agentes efímeros, model routing, memoria persistente selectiva.
+- Medición interna de costes desde el inicio, incluso si nunca se comercializa; calidad antes que ahorro marginal.
+- Billing, planes, créditos y precios comerciales aplazados hasta disponer de datos.
+## Propuestas técnicas a validar
+Next.js, FastAPI, Postgres/pgvector, workers DB-backed, almacenamiento local abstraído, túnel HTTPS/VPN, FFmpeg/Remotion/Whisper. Contratos y esquema definitivos tras inspección. No asumir que propuestas equivalen a versiones o dependencias instaladas.
+## Pendientes y blockers
+- Aprobación funcional resuelta el 2026-11-25 según confirmación del propietario; prioridad técnica inicial VS-01 propuesta para revisión.
+- Obtener/inspeccionar skill de edición y material de prueba autorizado.
+- Verificar repo instagram-skills, licencias, APIs Meta, Apify, Metricool, CLI y términos de uso compartido.
+- Elegir acceso remoto seguro y estrategia de auth/secretos; confirmar conectividad y disponibilidad del host compartido.
+- Validar modelos disponibles, telemetría CLI, capacidades multimodales y calidad real.
+- Definir políticas de retención, fuentes de conversiones, frecuencia de automatizaciones, presupuestos y límites a partir de pruebas.
+- Inspección realizada el 2026-11-25: solo handoff documental inicial; sin código ni Git. Ver ENVIRONMENT_AND_RESEARCH.md.
+
+## Actualización confirmada: multiplataforma
+- Windows 11 y macOS deben ejecutar la plataforma completa localmente durante pruebas; Linux será el destino de producción.
+- Interfaz exclusivamente web en todos los casos. Instancia compartida opcional, no obligatoria.
+- Instalaciones independientes sin sincronización automática en MVP; export/restore portable y reautorización de secretos.
+- CPU baseline, aceleración opcional según hardware; soporte ARM64/AMD64 sujeto a verificación de dependencias.
+- Pendiente: modelo/arquitectura exacta del Mac, versiones instaladas y validación real de CLI, Docker y multimedia en ambos hosts.
+
+## Confirmaciones de sesión — 2026-11-25
+
+- El propietario declara que la socia ya aprobó todo el alcance. Skill de edición pendiente de entrega, no sustituida por instagram-skills.
+- El propietario pide que funcione en cualquier Mac, sin conocer el modelo. Se mantiene el objetivo Intel/Apple Silicon; el soporte acreditado depende de versiones mínimas y pruebas reales. No se restringe silenciosamente a ARM64 ni se promete hardware sin soporte.
+- Ambos usan Claude con un plan declarado de 100 USD. Nombre contractual, modalidad, moneda de facturación definitiva y uso local/compartido por confirmar. El plan ChatGPT no está identificado. Codex local reporta login ChatGPT; Claude CLI no autenticado.
+- Esta sesión autoriza inspección, investigación y planificación/documentación. La implementación se presenta primero al propietario; no ha comenzado.
+
+## ADR-001 — Monolito modular y contratos versionados
+
+Estado: PROPUESTO. Contexto: UI, datos y multimedia requieren stacks distintos sin complejidad distribuida prematura.
+Propuesta: Next.js + FastAPI + PostgreSQL/pgvector; SQLAlchemy/Alembic; OpenAPI/JSON Schema y cliente generado. Alternativas: backend TypeScript único o microservicios completos. Consecuencia: dos runtimes, compensados por contratos y toolchains fijados. Validación: VS-01 y migraciones/aislamiento en Windows/Mac. Reversible antes de scaffold; no implica usar todas las versiones candidatas sin resolver compatibilidad.
+
+## ADR-002 — Infraestructura Compose y ejecución host
+
+Estado: PROPUESTO, desarrolla requisito confirmado. DB en Compose; web/API/worker locales inicialmente. CLI oficiales en host del usuario autenticado; workers persistentes, sesiones de agentes efímeras. Evita asumir credenciales dentro de Docker. Windows puede usar Hyper-V sin imponer WSL; verificar antes. Docker no detectado y virtualización no verificada; no instalar ni habilitar automáticamente.
+
+## ADR-003 — Aislamiento multi-tenant con defensa en profundidad
+
+Estado: PROPUESTO. Organization keys/FKs compuestas, RLS con rol restringido, RBAC y storage/cache/retrieval por scope. Alternativa solo filtros de aplicación rechazada como propuesta por riesgo de omisión. Coste: más tests y disciplina de contexto transaccional. Criterio: pruebas negativas API/SQL/worker y ausencia de acceso con contexto vacío. Un workspace por job no sustituye sandbox del SO.
+
+## ADR-004 — Cola PostgreSQL con fencing e idempotencia
+
+Estado: PROPUESTO. Jobs/steps durables, leases, heartbeat, token de generación y outbox; entrega al menos una vez. Alternativas Redis/Temporal aplazadas hasta evidencia de necesidad. Beneficio: menos infraestructura. Riesgo: implementar correctamente concurrencia/recuperación; validar crash y confirmación obsoleta. No garantizar exactly-once de APIs externas.
+
+## ADR-005 — Ledger desde VS-01 y memoria independiente
+
+Estado: PROPUESTO, desarrolla requisitos confirmados. Eventos append-only; consumo desconocido null; separar gasto, asignación y proyección; reservas atómicas. Memoria relacional versionada y retrieval autorizado con manifest. Embeddings local pendiente de evaluación/licencia. No extraer facturación ni tokens internos de CLI para completar campos ausentes.
+
+## ADR-006 — Integraciones condicionadas a evidencia
+
+Estado: PROPUESTO. CLI oficial por principal autorizado, sin habilitar consumo compartido por defecto. FFmpeg CPU como primer candidato; Remotion opcional tras revisión de licencia. instagram-skills MIT solo como fuente auditable, sin instalar Publora ni adoptar sus supuestos. Meta publicación requiere resolver entrega de media accesible al proveedor con autorización; no exponer localhost. F0-08/F3-01/F5-01 son puertas de validación, no cambios al alcance sin API keys IA.
+
+## ADR-007 — Coordinación por tarea y evidencia de plataforma
+
+Estado: PROPUESTO. Backlog por ID, worktree/rama por tarea después de crear Git, integrador único para contratos/migraciones/locks, handoff por sesión. Pruebas Windows/macOS desde primer slice; Linux en CI y smoke futuro. No declarar soporte Intel/ARM64 por compilar en una sola arquitectura. Véase SESSION_PROTOCOL.md.

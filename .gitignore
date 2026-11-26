@@ -1,0 +1,38 @@
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+
+# Local runtime state (portable PostgreSQL, data, pid files, logs, backups)
+.local/
+.run/
+backups/
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+
+# Node
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+test-results/
+playwright-report/
+
+# Agent tooling state (not project source)
+.ruv-swarm/
+.swarm/
+.claude-flow/
+graphify-out/
+ruvector.db
+
+# OS / editors
+Thumbs.db
+.DS_Store
+.vscode/
+.idea/
