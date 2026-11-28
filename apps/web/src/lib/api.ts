@@ -45,6 +45,26 @@ export interface Brand {
   updated_at: string;
 }
 
+export interface Goal {
+  id: string;
+  brand_id: string;
+  name: string;
+  goal_type: string;
+  metric: string;
+  metric_label: string | null;
+  data_source: string;
+  unit: string;
+  currency: string | null;
+  direction: string;
+  baseline_value: string | null;
+  baseline_null_reason: string | null;
+  target_value: string;
+  starts_on: string;
+  due_on: string;
+  status: string;
+  version: number;
+}
+
 export type JobStatus =
   | "queued"
   | "running"

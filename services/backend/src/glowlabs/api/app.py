@@ -11,7 +11,7 @@ from fastapi import FastAPI
 from sqlalchemy import Engine, text
 
 from glowlabs import __version__
-from glowlabs.api import routes_auth, routes_brands, routes_jobs
+from glowlabs.api import routes_auth, routes_brands, routes_goals, routes_jobs
 from glowlabs.api.errors import install_error_handlers
 from glowlabs.config import Settings, get_settings
 from glowlabs.db.engine import make_engine
@@ -43,6 +43,7 @@ def create_app(settings: Settings | None = None, engine: Engine | None = None) -
     install_error_handlers(app)
     app.include_router(routes_auth.router)
     app.include_router(routes_brands.router)
+    app.include_router(routes_goals.router)
     app.include_router(routes_jobs.router)
 
     @app.get("/api/v1/health", tags=["system"])

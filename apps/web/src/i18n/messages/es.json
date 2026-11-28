@@ -1,5 +1,9 @@
 {
-  "app": { "name": "GlowLabs", "loading": "Cargando…", "skipToContent": "Saltar al contenido" },
+  "app": {
+    "name": "GlowLabs",
+    "loading": "Cargando…",
+    "skipToContent": "Saltar al contenido"
+  },
   "nav": {
     "main": "Navegación principal",
     "brands": "Marcas",
@@ -9,7 +13,10 @@
     "signOut": "Cerrar sesión",
     "signedInAs": "Sesión iniciada como {name}"
   },
-  "languages": { "en": "English", "es": "Español" },
+  "languages": {
+    "en": "English",
+    "es": "Español"
+  },
   "login": {
     "title": "Iniciar sesión",
     "email": "Correo electrónico",
@@ -40,7 +47,20 @@
     "password": "Contraseña",
     "version": "Versión",
     "created_at": "Creada",
-    "updated_at": "Actualizada"
+    "updated_at": "Actualizada",
+    "goal_type": "Tipo de objetivo",
+    "metric": "Métrica",
+    "metric_label": "Nombre de la métrica propia",
+    "data_source": "Fuente de datos",
+    "unit": "Unidad",
+    "currency": "Moneda (código ISO)",
+    "direction": "Dirección",
+    "baseline_value": "Valor inicial",
+    "baseline_null_reason": "Por qué no hay valor inicial",
+    "target_value": "Meta",
+    "starts_on": "Fecha de inicio",
+    "due_on": "Fecha límite",
+    "status": "Estado"
   },
   "brands": {
     "title": "Marcas",
@@ -87,7 +107,9 @@
     "timeline": "Registro de auditoría",
     "usage": "Uso y coste"
   },
-  "kinds": { "brand_snapshot": "Instantánea de marca" },
+  "kinds": {
+    "brand_snapshot": "Instantánea de marca"
+  },
   "status": {
     "queued": "En cola",
     "running": "En ejecución",
@@ -98,13 +120,20 @@
     "cancelled": "Cancelada",
     "dead_letter": "Detenida tras fallos repetidos"
   },
-  "stages": { "normalize": "Normalizando", "validate": "Validando", "assemble": "Componiendo" },
+  "stages": {
+    "normalize": "Normalizando",
+    "validate": "Validando",
+    "assemble": "Componiendo"
+  },
   "validationStatus": {
     "valid": "Válido",
     "valid_with_warnings": "Válido, con avisos",
     "invalid": "No válido"
   },
-  "severity": { "error": "Error", "warning": "Aviso" },
+  "severity": {
+    "error": "Error",
+    "warning": "Aviso"
+  },
   "issueCodes": {
     "required_missing": "Falta un valor obligatorio",
     "recommended_missing": "Falta un valor recomendado",
@@ -133,7 +162,10 @@
     "job.dead_lettered": "Tarea detenida tras fallos repetidos",
     "job.cancel_requested": "Cancelación solicitada",
     "job.cancelled": "Tarea cancelada",
-    "job.lease_expired": "El worker dejó de responder"
+    "job.lease_expired": "El worker dejó de responder",
+    "goal.created": "Objetivo creado",
+    "goal.updated": "Objetivo modificado",
+    "goal.archived": "Objetivo archivado"
   },
   "usage": {
     "outcome": "Resultado",
@@ -146,8 +178,17 @@
     "notMeasured": "No medido",
     "unknownBecause": "Desconocido: {reason}"
   },
-  "outcomes": { "succeeded": "Completada", "failed": "Fallida", "cancelled": "Cancelada", "abandoned": "Abandonada (el worker se detuvo)" },
-  "sources": { "worker_measured": "Medido por el worker", "queue_recovery": "Registrado por la recuperación de la cola", "migration_0003_backfill": "Reconstruido a partir del registro de auditoría" },
+  "outcomes": {
+    "succeeded": "Completada",
+    "failed": "Fallida",
+    "cancelled": "Cancelada",
+    "abandoned": "Abandonada (el worker se detuvo)"
+  },
+  "sources": {
+    "worker_measured": "Medido por el worker",
+    "queue_recovery": "Registrado por la recuperación de la cola",
+    "migration_0003_backfill": "Reconstruido a partir del registro de auditoría"
+  },
   "reasons": {
     "no_ai_invocation": "no se usó IA",
     "local_compute_not_metered": "el cómputo local no se factura por tarea",
@@ -173,7 +214,7 @@
     "job_not_found": "Tarea no encontrada.",
     "result_not_available": "No hay ningún resultado disponible.",
     "brand_slug_taken": "Otra marca ya usa este identificador.",
-    "version_conflict": "Otra persona modificó esta marca. Recarga e inténtalo de nuevo.",
+    "version_conflict": "Otra persona lo ha modificado mientras tanto. Recarga e inténtalo de nuevo.",
     "idempotency_key_reused": "Esta solicitud ya se envió con datos distintos.",
     "job_not_cancellable": "La tarea ya ha terminado.",
     "attempts_exhausted": "La tarea falló demasiadas veces y se detuvo.",
@@ -182,7 +223,9 @@
     "worker_shutdown": "El worker se apagó mientras ejecutaba esta tarea.",
     "brand_not_found_job": "La marca ya no existe.",
     "invalid_result": "La tarea produjo un resultado no válido.",
-    "unexpected_schema_version": "La tarea produjo un resultado con un formato inesperado."
+    "unexpected_schema_version": "La tarea produjo un resultado con un formato inesperado.",
+    "goal_not_found": "No se encontró el objetivo.",
+    "goal_archived": "Este objetivo está archivado y no se puede modificar."
   },
   "validation": {
     "generic": "{field}: el valor no es válido.",
@@ -191,6 +234,96 @@
     "string_too_long": "{field}: este valor es demasiado largo.",
     "string_pattern_mismatch": "{field}: usa solo minúsculas, números y guiones.",
     "already_exists": "{field}: este valor ya está en uso.",
-    "extra_forbidden": "{field}: este valor no se admite."
+    "extra_forbidden": "{field}: este valor no se admite.",
+    "no_changes": "No se ha cambiado nada.",
+    "due_before_start": "{field}: debe ser posterior a la fecha de inicio.",
+    "timeframe_too_long": "{field}: el plazo no puede superar los cinco años.",
+    "target_must_exceed_baseline": "{field}: debe ser mayor que el valor inicial.",
+    "target_must_be_below_baseline": "{field}: debe ser menor que el valor inicial.",
+    "baseline_or_reason_required": "{field}: indica un valor o por qué no lo hay.",
+    "reason_only_without_baseline": "{field}: solo se aplica cuando no hay valor inicial.",
+    "currency_required": "{field}: es obligatoria cuando la unidad es dinero.",
+    "currency_not_allowed": "{field}: solo se aplica cuando la unidad es dinero.",
+    "required_for_custom_metric": "{field}: es obligatorio para una métrica propia.",
+    "percent_out_of_range": "{field}: un porcentaje no puede superar 100.",
+    "metric_not_valid_for_goal_type": "{field}: esta métrica no mide este tipo de objetivo. Ventas y leads necesitan una métrica de resultado, no de interacción.",
+    "source_cannot_measure_metric": "{field}: esta fuente solo informa de la interacción y no puede medir leads, conversiones ni ingresos.",
+    "unit_not_valid_for_metric": "{field}: esta unidad no corresponde a la métrica.",
+    "greater_than_equal": "{field}: no puede ser negativo.",
+    "decimal_parsing": "{field}: introduce un número.",
+    "decimal_max_places": "{field}: como máximo cuatro decimales.",
+    "decimal_max_digits": "{field}: el número es demasiado grande.",
+    "date_from_datetime_parsing": "{field}: introduce una fecha válida.",
+    "date_parsing": "{field}: introduce una fecha válida.",
+    "literal_error": "{field}: elige una de las opciones de la lista."
+  },
+  "goals": {
+    "title": "Objetivos",
+    "help": "Metas medibles de esta marca. Los leads, las conversiones y los ingresos necesitan una fuente que los registre; nunca se deducen de los «me gusta».",
+    "empty": "Todavía no hay objetivos.",
+    "new": "Nuevo objetivo",
+    "create": "Crear objetivo",
+    "save": "Guardar cambios",
+    "edit": "Editar",
+    "editNamed": "Editar {name}",
+    "editTitle": "Editar objetivo: {name}",
+    "cancelEdit": "Cancelar",
+    "archive": "Archivar",
+    "archiveNamed": "Archivar {name}",
+    "timeframe": "Plazo",
+    "actions": "Acciones"
+  },
+  "goalTypes": {
+    "awareness": "Notoriedad",
+    "engagement": "Interacción",
+    "audience_growth": "Crecimiento de audiencia",
+    "traffic": "Tráfico",
+    "leads": "Leads",
+    "sales": "Ventas",
+    "retention": "Fidelización",
+    "other": "Otro"
+  },
+  "metrics": {
+    "reach": "Alcance",
+    "impressions": "Impresiones",
+    "followers": "Seguidores",
+    "engagement_rate": "Tasa de interacción",
+    "video_views": "Reproducciones de vídeo",
+    "profile_visits": "Visitas al perfil",
+    "link_clicks": "Clics en enlaces",
+    "leads": "Leads",
+    "conversions": "Conversiones",
+    "revenue": "Ingresos",
+    "custom": "Métrica propia"
+  },
+  "dataSources": {
+    "instagram_insights": "Instagram Insights",
+    "meta_ads": "Meta Ads",
+    "web_analytics": "Analítica web",
+    "crm": "CRM",
+    "ecommerce": "Tienda online",
+    "manual": "Introducido a mano",
+    "other": "Otra"
+  },
+  "units": {
+    "count": "Número",
+    "percent": "Porcentaje",
+    "currency": "Dinero",
+    "ratio": "Ratio"
+  },
+  "directions": {
+    "increase": "Aumentar",
+    "decrease": "Reducir"
+  },
+  "baselineReasons": {
+    "not_measured_yet": "Aún sin medir",
+    "not_available": "No disponible"
+  },
+  "goalStatus": {
+    "draft": "Borrador",
+    "active": "Activo",
+    "achieved": "Conseguido",
+    "missed": "No conseguido",
+    "archived": "Archivado"
   }
 }

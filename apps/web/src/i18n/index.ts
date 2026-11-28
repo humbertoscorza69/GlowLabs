@@ -47,6 +47,8 @@ export function translate(locale: Locale, key: string, params?: Params): string 
 
 export interface Formatters {
   dateTime(value: string | null | undefined): string;
+  /** Calendar date (YYYY-MM-DD), shown without time-zone shifting. */
+  date(value: string): string;
   number(value: number): string;
   percent(value: number): string;
   duration(ms: number): string;
@@ -56,6 +58,7 @@ export interface Formatters {
 
 export function formatters(locale: Locale): Formatters {
   const dateTime = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "medium" });
+  const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium" });
   const number = new Intl.NumberFormat(locale);
   const percent = new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 0 });
   const unit = (name: string, digits = 0) =>
@@ -67,6 +70,7 @@ export function formatters(locale: Locale): Formatters {
     });
   return {
     dateTime: (value) => (value ? dateTime.format(new Date(value)) : "—"),
+    date: (value) => date.format(new Date(`${value}T00:00:00`)),
     number: (value) => number.format(value),
     percent: (value) => percent.format(value / 100),
     duration: (ms) => (ms < 1000 ? unit("millisecond").format(ms) : unit("second", 2).format(ms / 1000)),

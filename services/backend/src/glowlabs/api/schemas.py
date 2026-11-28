@@ -4,10 +4,14 @@ verified session and path."""
 
 from __future__ import annotations
 
-from typing import Literal
+from datetime import date, datetime
+from decimal import Decimal
+from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
+
+from glowlabs.domain import goals
 
 
 class _Strict(BaseModel):
@@ -48,3 +52,85 @@ class BrandUpdate(_Strict):
 class JobCreate(_Strict):
     kind: Literal["brand_snapshot"]
     brand_id: UUID
+
+
+# --- Brand goals -------------------------------------------------------------
+
+_Amount = Annotated[Decimal, Field(ge=0, max_digits=20, decimal_places=4)]
+GoalType = Literal[*goals.GOAL_TYPES]
+GoalMetric = Literal[*goals.METRICS]
+GoalDataSource = Literal[*goals.DATA_SOURCES]
+GoalUnit = Literal[*goals.UNITS]
+GoalDirection = Literal[*goals.DIRECTIONS]
+BaselineNullReason = Literal[*goals.BASELINE_NULL_REASONS]
+GoalEditableStatus = Literal[*goals.EDITABLE_STATUSES]
+_CURRENCY = r"^[A-Z]{3}$"
+
+
+class GoalCreate(_Strict):
+    name: str = Field(min_length=1, max_length=120)
+    goal_type: GoalType
+    metric: GoalMetric
+    metric_label: str | None = Field(default=None, min_length=1, max_length=120)
+    data_source: GoalDataSource
+    unit: GoalUnit
+    currency: str | None = Field(default=None, pattern=_CURRENCY)
+    direction: GoalDirection = "increase"
+    baseline_value: _Amount | None = None
+    baseline_null_reason: BaselineNullReason | None = None
+    target_value: _Amount
+    starts_on: date
+    due_on: date
+    status: Literal["draft", "active"] = "active"
+
+
+class GoalUpdate(_Strict):
+    # Optimistic concurrency: the version the client last saw.
+    version: int = Field(ge=1)
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    goal_type: GoalType | None = None
+    metric: GoalMetric | None = None
+    metric_label: str | None = Field(default=None, min_length=1, max_length=120)
+    data_source: GoalDataSource | None = None
+    unit: GoalUnit | None = None
+    currency: str | None = Field(default=None, pattern=_CURRENCY)
+    direction: GoalDirection | None = None
+    baseline_value: _Amount | None = None
+    baseline_null_reason: BaselineNullReason | None = None
+    target_value: _Amount | None = None
+    starts_on: date | None = None
+    due_on: date | None = None
+    status: GoalEditableStatus | None = None
+
+
+class VersionOnly(_Strict):
+    version: int = Field(ge=1)
+
+
+class GoalOut(BaseModel):
+    id: UUID
+    organization_id: UUID
+    brand_id: UUID
+    name: str
+    goal_type: GoalType
+    metric: GoalMetric
+    metric_label: str | None
+    data_source: GoalDataSource
+    unit: GoalUnit
+    currency: str | None
+    direction: GoalDirection
+    # Decimals travel as strings so no precision is lost in JSON.
+    baseline_value: Decimal | None
+    baseline_null_reason: BaselineNullReason | None
+    target_value: Decimal
+    starts_on: date
+    due_on: date
+    status: Literal["draft", "active", "achieved", "missed", "archived"]
+    archived_at: datetime | None
+    version: int
+    created_at: datetime
+    updated_at: datetime
+
+
+class GoalList(BaseModel):
+    items: list[GoalOut]

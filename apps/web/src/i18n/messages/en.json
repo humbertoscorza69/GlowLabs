@@ -1,5 +1,9 @@
 {
-  "app": { "name": "GlowLabs", "loading": "Loading…", "skipToContent": "Skip to content" },
+  "app": {
+    "name": "GlowLabs",
+    "loading": "Loading…",
+    "skipToContent": "Skip to content"
+  },
   "nav": {
     "main": "Main navigation",
     "brands": "Brands",
@@ -9,7 +13,10 @@
     "signOut": "Sign out",
     "signedInAs": "Signed in as {name}"
   },
-  "languages": { "en": "English", "es": "Español" },
+  "languages": {
+    "en": "English",
+    "es": "Español"
+  },
   "login": {
     "title": "Sign in",
     "email": "E-mail",
@@ -40,7 +47,20 @@
     "password": "Password",
     "version": "Version",
     "created_at": "Created",
-    "updated_at": "Updated"
+    "updated_at": "Updated",
+    "goal_type": "Goal type",
+    "metric": "Metric",
+    "metric_label": "Custom metric name",
+    "data_source": "Data source",
+    "unit": "Unit",
+    "currency": "Currency (ISO code)",
+    "direction": "Direction",
+    "baseline_value": "Baseline",
+    "baseline_null_reason": "Why there is no baseline",
+    "target_value": "Target",
+    "starts_on": "Start date",
+    "due_on": "Deadline",
+    "status": "Status"
   },
   "brands": {
     "title": "Brands",
@@ -87,7 +107,9 @@
     "timeline": "Audit trail",
     "usage": "Usage and cost"
   },
-  "kinds": { "brand_snapshot": "Brand snapshot" },
+  "kinds": {
+    "brand_snapshot": "Brand snapshot"
+  },
   "status": {
     "queued": "Queued",
     "running": "Running",
@@ -98,13 +120,20 @@
     "cancelled": "Cancelled",
     "dead_letter": "Stopped after repeated failures"
   },
-  "stages": { "normalize": "Normalizing", "validate": "Validating", "assemble": "Assembling" },
+  "stages": {
+    "normalize": "Normalizing",
+    "validate": "Validating",
+    "assemble": "Assembling"
+  },
   "validationStatus": {
     "valid": "Valid",
     "valid_with_warnings": "Valid, with warnings",
     "invalid": "Invalid"
   },
-  "severity": { "error": "Error", "warning": "Warning" },
+  "severity": {
+    "error": "Error",
+    "warning": "Warning"
+  },
   "issueCodes": {
     "required_missing": "Required value is missing",
     "recommended_missing": "Recommended value is missing",
@@ -133,7 +162,10 @@
     "job.dead_lettered": "Job stopped after repeated failures",
     "job.cancel_requested": "Cancellation requested",
     "job.cancelled": "Job cancelled",
-    "job.lease_expired": "Worker stopped responding"
+    "job.lease_expired": "Worker stopped responding",
+    "goal.created": "Goal created",
+    "goal.updated": "Goal updated",
+    "goal.archived": "Goal archived"
   },
   "usage": {
     "outcome": "Outcome",
@@ -146,8 +178,17 @@
     "notMeasured": "Not measured",
     "unknownBecause": "Unknown: {reason}"
   },
-  "outcomes": { "succeeded": "Succeeded", "failed": "Failed", "cancelled": "Cancelled", "abandoned": "Abandoned (worker stopped)" },
-  "sources": { "worker_measured": "Measured by the worker", "queue_recovery": "Recorded by queue recovery", "migration_0003_backfill": "Reconstructed from the audit log" },
+  "outcomes": {
+    "succeeded": "Succeeded",
+    "failed": "Failed",
+    "cancelled": "Cancelled",
+    "abandoned": "Abandoned (worker stopped)"
+  },
+  "sources": {
+    "worker_measured": "Measured by the worker",
+    "queue_recovery": "Recorded by queue recovery",
+    "migration_0003_backfill": "Reconstructed from the audit log"
+  },
   "reasons": {
     "no_ai_invocation": "no AI was used",
     "local_compute_not_metered": "local computing is not billed per job",
@@ -173,7 +214,7 @@
     "job_not_found": "Job not found.",
     "result_not_available": "No result is available.",
     "brand_slug_taken": "Another brand already uses this identifier.",
-    "version_conflict": "Someone else changed this brand. Reload and try again.",
+    "version_conflict": "Someone else changed this in the meantime. Reload and try again.",
     "idempotency_key_reused": "This request was already sent with different data.",
     "job_not_cancellable": "The job has already finished.",
     "attempts_exhausted": "The job failed too many times and was stopped.",
@@ -182,7 +223,9 @@
     "worker_shutdown": "The worker was shut down while running this job.",
     "brand_not_found_job": "The brand no longer exists.",
     "invalid_result": "The job produced an invalid result.",
-    "unexpected_schema_version": "The job produced a result in an unexpected format."
+    "unexpected_schema_version": "The job produced a result in an unexpected format.",
+    "goal_not_found": "Goal not found.",
+    "goal_archived": "This goal is archived and cannot be changed."
   },
   "validation": {
     "generic": "{field}: value is not valid.",
@@ -191,6 +234,96 @@
     "string_too_long": "{field}: this value is too long.",
     "string_pattern_mismatch": "{field}: use only lowercase letters, numbers and hyphens.",
     "already_exists": "{field}: this value is already in use.",
-    "extra_forbidden": "{field}: this value is not accepted."
+    "extra_forbidden": "{field}: this value is not accepted.",
+    "no_changes": "Nothing was changed.",
+    "due_before_start": "{field}: must be after the start date.",
+    "timeframe_too_long": "{field}: the timeframe cannot exceed five years.",
+    "target_must_exceed_baseline": "{field}: must be higher than the baseline.",
+    "target_must_be_below_baseline": "{field}: must be lower than the baseline.",
+    "baseline_or_reason_required": "{field}: enter a value or say why there is none.",
+    "reason_only_without_baseline": "{field}: only applies when there is no baseline.",
+    "currency_required": "{field}: required when the unit is money.",
+    "currency_not_allowed": "{field}: only applies when the unit is money.",
+    "required_for_custom_metric": "{field}: required for a custom metric.",
+    "percent_out_of_range": "{field}: a percentage cannot exceed 100.",
+    "metric_not_valid_for_goal_type": "{field}: this metric does not measure this type of goal. Sales and leads need an outcome metric, not engagement.",
+    "source_cannot_measure_metric": "{field}: this source reports engagement only and cannot measure leads, conversions or revenue.",
+    "unit_not_valid_for_metric": "{field}: this unit does not fit the metric.",
+    "greater_than_equal": "{field}: cannot be negative.",
+    "decimal_parsing": "{field}: enter a number.",
+    "decimal_max_places": "{field}: at most four decimal places.",
+    "decimal_max_digits": "{field}: the number is too large.",
+    "date_from_datetime_parsing": "{field}: enter a valid date.",
+    "date_parsing": "{field}: enter a valid date.",
+    "literal_error": "{field}: choose one of the listed options."
+  },
+  "goals": {
+    "title": "Goals",
+    "help": "Measurable targets for this brand. Leads, conversions and revenue need a source that records them; they are never inferred from likes.",
+    "empty": "No goals yet.",
+    "new": "New goal",
+    "create": "Create goal",
+    "save": "Save changes",
+    "edit": "Edit",
+    "editNamed": "Edit {name}",
+    "editTitle": "Edit goal: {name}",
+    "cancelEdit": "Cancel",
+    "archive": "Archive",
+    "archiveNamed": "Archive {name}",
+    "timeframe": "Timeframe",
+    "actions": "Actions"
+  },
+  "goalTypes": {
+    "awareness": "Awareness",
+    "engagement": "Engagement",
+    "audience_growth": "Audience growth",
+    "traffic": "Traffic",
+    "leads": "Leads",
+    "sales": "Sales",
+    "retention": "Retention",
+    "other": "Other"
+  },
+  "metrics": {
+    "reach": "Reach",
+    "impressions": "Impressions",
+    "followers": "Followers",
+    "engagement_rate": "Engagement rate",
+    "video_views": "Video views",
+    "profile_visits": "Profile visits",
+    "link_clicks": "Link clicks",
+    "leads": "Leads",
+    "conversions": "Conversions",
+    "revenue": "Revenue",
+    "custom": "Custom metric"
+  },
+  "dataSources": {
+    "instagram_insights": "Instagram Insights",
+    "meta_ads": "Meta Ads",
+    "web_analytics": "Web analytics",
+    "crm": "CRM",
+    "ecommerce": "Online store",
+    "manual": "Entered by hand",
+    "other": "Other"
+  },
+  "units": {
+    "count": "Number",
+    "percent": "Percent",
+    "currency": "Money",
+    "ratio": "Ratio"
+  },
+  "directions": {
+    "increase": "Increase",
+    "decrease": "Decrease"
+  },
+  "baselineReasons": {
+    "not_measured_yet": "Not measured yet",
+    "not_available": "Not available"
+  },
+  "goalStatus": {
+    "draft": "Draft",
+    "active": "Active",
+    "achieved": "Achieved",
+    "missed": "Missed",
+    "archived": "Archived"
   }
 }

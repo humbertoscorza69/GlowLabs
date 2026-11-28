@@ -6,9 +6,11 @@ from sqlalchemy import create_engine, text
 from glowlabs.db.migrate import alembic_config, upgrade
 from glowlabs.db.provision import provision
 
+HEAD = "0004"
+
 EXPECTED_TABLES = {
     "users", "sessions", "organizations", "memberships", "brands",
-    "jobs", "job_results", "audit_events", "usage_events", "alembic_version",
+    "jobs", "job_results", "audit_events", "usage_events", "alembic_version", "brand_goals",
 }
 
 
@@ -24,7 +26,7 @@ def _tables(engine) -> set[str]:
 def test_clean_database_is_at_head(owner_engine):
     assert _tables(owner_engine) == EXPECTED_TABLES
     with owner_engine.connect() as conn:
-        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0003"
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == HEAD
 
 
 def test_every_tenant_table_has_rls_enabled(owner_engine):
@@ -128,7 +130,7 @@ def test_upgrade_of_an_existing_0002_database_with_abandoned_attempts(settings):
 
         upgrade(settings, database, "head")
         with engine.connect() as conn:
-            assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0003"
+            assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == HEAD
         # Every attempt that 0002 recovered is backfilled, once, as unknown.
         assert usage(retried) == [
             (1, "abandoned", "migration_0003_backfill", *unknown),

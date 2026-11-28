@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { GoalsSection } from "@/components/goals";
 import { ErrorMessage, StatusBadge, usePolling } from "@/components/ui";
 import { useLocale } from "@/i18n/LocaleProvider";
 import { type Brand, type Job, api, newIdempotencyKey } from "@/lib/api";
@@ -92,6 +93,8 @@ export default function BrandDetailPage() {
               <dd>{format.dateTime(brand.updated_at)}</dd>
             </dl>
           </section>
+
+          {orgId && <GoalsSection orgId={orgId} brandId={brandId} canWrite={can("goal:write")} />}
 
           <section className="card" aria-labelledby="snapshot-title">
             <h2 id="snapshot-title">{t("jobs.snapshotTitle")}</h2>
