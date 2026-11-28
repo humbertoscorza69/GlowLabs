@@ -1,0 +1,47 @@
+"""Job handler child process.
+
+The worker starts this as a separate process per attempt, so that cancelling a
+job terminates real work (the process tree), not just a flag. It receives the
+task as one JSON document on stdin and writes JSON lines to stdout:
+
+    {"type": "progress", "percent": 33, "stage": "normalize"}
+    {"type": "result", "result": {...}}
+    {"type": "error", "code": "...", "retryable": false}
+
+It has no database access and no GlowLabs secrets in its environment.
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+import time
+
+from glowlabs.domain.snapshot import STAGES, build_snapshot
+
+
+def emit(message: dict) -> None:
+    sys.stdout.write(json.dumps(message, ensure_ascii=False) + "\n")
+    sys.stdout.flush()
+
+
+def main() -> int:
+    task = json.loads(sys.stdin.read())
+    if task.get("kind") != "brand_snapshot":
+        emit({"type": "error", "code": "unknown_job_kind", "retryable": False})
+        return 2
+
+    delay = max(0, int(task.get("step_delay_ms", 0))) / 1000
+    # The computation is tiny; stages exist so progress and cancellation are
+    # observable. Pacing is optional and off by default.
+    for index, stage in enumerate(STAGES):
+        emit({"type": "progress", "percent": round(100 * index / len(STAGES)), "stage": stage})
+        if delay:
+            time.sleep(delay)
+
+    emit({"type": "result", "result": build_snapshot(task["brand"])})
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

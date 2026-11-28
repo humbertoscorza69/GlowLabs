@@ -1,5 +1,58 @@
 # Inicio de sesión Codex
 
+## Latest review — 2026-11-27: R1–R3 accepted by Codex
+
+Follow-up completed with no new actionable findings in the correction scope.
+Codex independently verified the project Python repair, 112 backend tests,
+typecheck, 3 i18n tests and the 3 original probes on portable PostgreSQL.
+See [follow-up review](docs/reviews/2026-11-27-vs01-followup.md) and
+[handoff](docs/sessions/2026-11-27-03.md). The earlier changes-requested state
+is historical. VS-01 remains incomplete; implementation is still uncommitted.
+
+
+## Latest state — 2026-11-27 review corrections (Claude Code)
+
+R1–R3 from the Codex review are fixed with regression tests, and the project
+Python environment is repaired; all of it is **uncommitted, awaiting Codex's
+follow-up review**. Read
+[docs/sessions/2026-11-27-02.md](docs/sessions/2026-11-27-02.md) first.
+Backend suite 112 passed (was 71), i18n 3, Edge + Chrome 20, on the Compose
+database; the three review probes pass unmodified. Schema head is now `0003`;
+both application databases (Compose and portable) were upgraded in place.
+The venv broke because Python had been installed where only one packaged app
+could see it; it now lives in `.local\python`. Run `scripts\doctor.ps1` to
+check. Services are stopped; `.env` is back on the portable engine. VS-01 is
+still not complete (Safari, feature gaps, review). The block below is the
+earlier review state, kept as history.
+
+## Latest state — 2026-11-27 Codex review
+
+Review completed with changes requested; implementation remains uncommitted.
+Read [review report](docs/reviews/2026-11-27-vs01.md) and
+[review handoff](docs/sessions/2026-11-27-01.md) before further implementation.
+Three queue regression probes fail (cancellation, lease expiration, abandoned
+attempt usage). The project venv's base interpreter is also missing; diagnostic
+probes used a different installed Python 3.12, explicitly not a full-suite
+revalidation. No production source changed. Review DB removed and local DB
+stopped. Next: fix runtime and R1–R3, rerun tests, review corrections, then commit.
+
+
+## Current state — 2026-11-26 (English from here on for new entries)
+
+VS-01 foundation slice is implemented and tested on Windows, **uncommitted and
+awaiting review**; it is not complete. Read [README.md](README.md) for setup
+and commands, then [docs/sessions/2026-11-26-01.md](docs/sessions/2026-11-26-01.md)
+for what was built, test results, what was NOT RUN and the limitations.
+Statuses are in the first table of [BACKLOG.md](BACKLOG.md); new proposals are
+ADR-010 to ADR-013 at the end of [DECISIONS.md](DECISIONS.md).
+
+Corrections to earlier notes below: a Git repository now exists (base commit
+`e9802df`). Docker Desktop was absent on 2026-11-26 (uninstalled 2026-09-30);
+the owner installed 4.100.1 on 2026-11-27 and the Compose database path was
+then run and tested. Two engines work: portable PostgreSQL binaries inside this
+folder (current default) and Docker Compose. Which one the server uses is an
+open owner decision.
+
 ## Decisión vigente — servidor Windows y clientes web (2026-11-25)
 
 El propietario confirma: su PC Windows será el servidor; la socia accede solo por navegador con login. Se ELIMINA la instalación local macOS, no se aplaza. No se realizan builds, scripts POSIX, CI ni despliegue específicos Linux en este alcance. El sistema de un futuro servidor se decidirá aparte. Las menciones anteriores a estas plataformas son históricas y quedan sustituidas por esta decisión. Se mantienen modularidad, backup/export y pruebas de cliente Safari/Chrome.

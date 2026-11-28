@@ -1,5 +1,67 @@
 # Backlog ejecutable
 
+## Follow-up review — 2026-11-27
+
+Codex accepts corrections R1/R2 (F1-04), R3 (F1-05) and runtime repair (F1-01).
+Independent validation: 112 backend tests, typecheck, 3 i18n tests and 3 review
+probes pass on portable PostgreSQL using project Python 3.12.13. See
+docs/reviews/2026-11-27-vs01-followup.md. These findings are closed; existing
+feature gaps and unexecuted platform/operational checks remain open. No commit
+made in the follow-up review; changes are ready for an implementation commit,
+not for declaring VS-01 complete.
+
+
+## Review corrections — 2026-11-27 (Claude Code): REVIEW, awaiting Codex
+
+Evidence: [docs/sessions/2026-11-27-02.md](docs/sessions/2026-11-27-02.md).
+Uncommitted. This supersedes the "requires corrections" notes in the block
+below; statuses in the table further down still say REVIEW, which is correct.
+
+| Item | Status | Result |
+| --- | --- | --- |
+| R1 cancellation vs failure (F1-04) | REVIEW | Fixed in `queue.fail_attempt`; 12 tests incl. both concurrent orders and real-worker crash/shutdown |
+| R2 lease expiration (F1-04) | REVIEW | Row lock + `clock_timestamp()` guard on every worker write; 21 tests incl. expiry during a lock wait |
+| R3 abandoned-attempt usage (F1-05) | REVIEW | Migration `0003`; 7 tests + upgrade test from an existing 0002 database |
+| Python environment (F1-01) | REVIEW | Runtime moved to `.local\python`; `doctor.ps1` detects the failure mode. Needs confirmation from Codex's own process |
+| Suite | — | Backend 112 passed, i18n 3, Edge + Chrome 20 (Compose); backend 112 (portable); review probes 3 passed |
+
+Still open for VS-01: follow-up review and first commit; real Safari; owner's
+database engine choice; F1-03/F1-05/F1-06 feature gaps.
+
+## Codex review — 2026-11-27: changes requested
+
+F1-04 requires corrections R1/R2 (cancel-versus-failure race and expired lease
+guards); F1-05 requires R3 (unknown usage for abandoned attempts). All three
+were reproduced against a dedicated review database. F1-01 also needs repair
+of the local venv launcher: referenced Python 3.12.13 is missing. See
+[review report](docs/reviews/2026-11-27-vs01.md). Do not treat the previous
+green suite as covering these cases. No implementation commit made; VS-01
+remains open. Fix and rerun tests before the next integration review.
+
+
+## Status after VS-01 implementation session (2026-11-26)
+
+English from here on for new entries (owner's instruction). This block is the
+current state; the table below keeps the original task text, with statuses
+updated. REVIEW means implemented and tested on Windows, awaiting Codex review;
+it is not DONE. Evidence: docs/sessions/2026-11-26-01.md. Owner: Claude Code
+session 2026-11-26-01, base commit e9802df, work uncommitted in the shared tree.
+
+| ID | Status | What exists | What is missing |
+| --- | --- | --- | --- |
+| F0-04 | REVIEW (partial) | Versions resolved from registries, `uv.lock` and `pnpm-lock.yaml`, licenses read from installed packages, `pnpm audit` clean | Python advisory audit, SBOM, image digest |
+| F0-05 | REVIEW (partial) | Docker Desktop 4.100.1 installed by the owner on 2026-11-27; Compose database run and tested, image pinned by digest. Portable PostgreSQL 17.12 also available (ADR-010 proposed) | Owner choice of server engine; pgvector; start after reboot |
+| F1-01 | REVIEW | Git repo, scaffold, isolated Python/Node deps with locks, PowerShell doctor/bootstrap/start/stop | Clean-machine run of the install path |
+| F1-02 | REVIEW | Migrations from empty and stepwise, roles, RLS, composite FKs, two-tenant fixtures; 14 DB isolation tests; full suite also passed on the Compose engine (2026-11-27) | — |
+| F1-03 | REVIEW (partial) | Login, revocable sessions, CSRF, RBAC, organizations, brands (API + UI), negative tests | Goals; user/membership management; password change |
+| F1-04 | REVIEW | Queue with claim/lease/fencing/heartbeat, cancellation of the process tree, bounded retry, dead-letter; crash and stale-commit tests | — |
+| F1-05 | REVIEW (partial) | Audit events, usage events with NULL + reason, job/result/usage views | Budget reservations; cost dashboard |
+| F1-06 | TODO (partial) | Database backup/restore scripts with checksum; restore test | Asset store, uploads, asset export |
+| F1-07 | BLOCKED (partial) | End-to-end demo on Windows; Edge and Chrome browser tests | Real Safari (needs a Mac and authorized remote access); items above |
+
+VS-01 is not complete. Next executable tasks: Codex review; owner choice of
+database engine; then the F1-03/F1-05/F1-06 gaps or F2-01.
+
 ## Decisión vigente — servidor Windows y clientes web (2026-11-25)
 
 El propietario confirma: su PC Windows será el servidor; la socia accede solo por navegador con login. Se ELIMINA la instalación local macOS, no se aplaza. No se realizan builds, scripts POSIX, CI ni despliegue específicos Linux en este alcance. El sistema de un futuro servidor se decidirá aparte. Las menciones anteriores a estas plataformas son históricas y quedan sustituidas por esta decisión. Se mantienen modularidad, backup/export y pruebas de cliente Safari/Chrome.
@@ -31,18 +93,18 @@ Cada ID requiere responsable, rama/base, archivos asignados y evidencia al activ
 | F0-01 DONE | Leer seis documentos; inventariar workspace, herramientas, auth sin secretos | — | ENVIRONMENT_AND_RESEARCH.md; confirmar ausencia de código/Git y límites de inspección |
 | F0-02 DONE | Confirmar alcance con propietario; registrar skill y Mac pendientes | — | Alcance aprobado por socia según propietario; no fingir recepción de skill ni datos del Mac |
 | F0-03 REVIEW | Plan, backlog, contratos preliminares y ADRs; protocolo de sesiones | F0-01 | Documentos enlazados; propuesta reversible; sin implementación |
-| F0-04 TODO | Resolver stack; auditar librerías auth/secretos, licencias transitivas, releases y avisos de seguridad; fijar locks/digests | Revisión plan | Matriz exacta instalada en entornos limpios; SBOM/avisos; ninguna dependencia flotante de producción |
+| F0-04 REVIEW (partial) | Resolver stack; auditar librerías auth/secretos, licencias transitivas, releases y avisos de seguridad; fijar locks/digests | Revisión plan | Matriz exacta instalada en entornos limpios; SBOM/avisos; ninguna dependencia flotante de producción |
 | F0-05 BLOCKED | Elegir backend Docker Windows; identificar Mac; comprobar imágenes ARM64/AMD64 | B01/B02 | Docker/Compose + extensión vector operativos en ambos; manifiestos registrados; sin emulación obligatoria |
 | F0-06 TODO | Cerrar RBAC, amenazas, política de retención y salida de datos; elegir almacén de secretos por SO | F0-03 | Revisión de escenarios de fuga/SSRF/injection; flujo revocación/restore; sin claves en repositorio |
 | F0-07 BLOCKED | Recibir skill de socia; inventariar reglas, herramientas, ejemplos y derechos; construir rúbrica | B03 | Revisión con socia, casos de prueba autorizados y criterios creativos explícitos |
 | F0-08 BLOCKED | Precisar planes IA y principal de ejecución; términos uso local/compartido y límites | B04 | Matriz permitido/pendiente por proveedor y topología; no deducir autorización contractual del login |
-| F1-01 TODO | Repo local y scaffold; Python aislado, pnpm/uv locks; scripts doctor/bootstrap/start/stop y CI | F0-03/F0-04 | Instalación limpia y paths Unicode/espacios Windows/Mac; test Linux de lógica portable; secretos ignorados |
-| F1-02 TODO | Compose DB, schemas, Alembic, roles DB, RLS y fixtures dos tenants | F1-01/F0-05 | Migración desde vacío y desde versión anterior; rol app no evade RLS; FKs cruzadas rechazadas |
-| F1-03 TODO | Login/sesiones/RBAC; organización, marca y objetivo con UI/API | F1-02/F0-06 | E2E login, logout/revocación, CSRF y permisos negativos en lectura/escritura |
-| F1-04 TODO | Cola DB; claim/lease/fencing, heartbeat, cancelación, reintento acotado y dead-letter | F1-02 | Dos workers compiten sin doble efecto; matar worker, recuperar lease, rechazar resultado obsoleto; cancelar árbol de procesos |
-| F1-05 TODO | Ledger básico, auditoría, reservas y vista de job/resultado | F1-03/F1-04 | Eventos únicos, acceso tenant, null explícito; cancelación libera reservas; concurrencia no sobreasigna presupuesto |
-| F1-06 TODO | Asset store local; manifest/hash, upload con límites; export/restore sin secretos | F1-02/F1-03 | Traversal y symlink denegados; originales intactos; restaurar DB+assets consistente; detectar checksum corrupto |
-| F1-07 TODO | Integrar demo VS-01 y matriz de instalación | F1-03..06 | Snapshot determinista end-to-end; evidencia Windows/Mac; instalación desde cero y restore cruzado |
+| F1-01 REVIEW | Repo local y scaffold; Python aislado, pnpm/uv locks; scripts doctor/bootstrap/start/stop y CI | F0-03/F0-04 | Instalación limpia y paths Unicode/espacios Windows/Mac; test Linux de lógica portable; secretos ignorados |
+| F1-02 REVIEW | Compose DB, schemas, Alembic, roles DB, RLS y fixtures dos tenants | F1-01/F0-05 | Migración desde vacío y desde versión anterior; rol app no evade RLS; FKs cruzadas rechazadas |
+| F1-03 REVIEW (partial) | Login/sesiones/RBAC; organización, marca y objetivo con UI/API | F1-02/F0-06 | E2E login, logout/revocación, CSRF y permisos negativos en lectura/escritura |
+| F1-04 REVIEW | Cola DB; claim/lease/fencing, heartbeat, cancelación, reintento acotado y dead-letter | F1-02 | Dos workers compiten sin doble efecto; matar worker, recuperar lease, rechazar resultado obsoleto; cancelar árbol de procesos |
+| F1-05 REVIEW (partial) | Ledger básico, auditoría, reservas y vista de job/resultado | F1-03/F1-04 | Eventos únicos, acceso tenant, null explícito; cancelación libera reservas; concurrencia no sobreasigna presupuesto |
+| F1-06 TODO (partial) | Asset store local; manifest/hash, upload con límites; export/restore sin secretos | F1-02/F1-03 | Traversal y symlink denegados; originales intactos; restaurar DB+assets consistente; detectar checksum corrupto |
+| F1-07 BLOCKED (partial) | Integrar demo VS-01 y matriz de instalación | F1-03..06 | Snapshot determinista end-to-end; evidencia Windows/Mac; instalación desde cero y restore cruzado |
 | F2-01 TODO | AIProvider y proveedor fake; detección versión/auth/capacidades; errores tipados | F1-07/F0-08 | Fake reproduce timeout, auth_required, salida malformada, rate limit y uso ausente sin llamadas externas |
 | F2-02 BLOCKED | Adaptadores Codex/Claude; JSON schema, proceso aislado, cancelación y cuotas por usuario | F2-01/B04 | Smoke real con datos sintéticos autorizados en Windows/Mac; cero tokens internos leídos; validar status además de exit code |
 | F2-03 TODO | Registry skills; hashes, allowlists, DAG y router; benchmark ciego de candidatos | F2-02 | Selección reproducible; caída de proveedor sin fuga/fallback no autorizado; escalado y concurrencia limitados; calidad mínima aprobada |

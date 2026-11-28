@@ -1,0 +1,36 @@
+# PostgreSQL for GlowLabs on Docker Desktop (Windows server).
+#
+# Select with GLOWLABS_DB_ENGINE=docker in .env, then: scripts\db.ps1 start
+# Migrations are not run by Compose: scripts\migrate.ps1 applies them from the
+# host with the same commands for every database engine.
+#
+# STATUS: run and tested on 2026-11-27 with Docker Desktop 4.100.1 (Engine
+# 29.9.3, Compose v5.7.1, WSL 2 backend); see docs/sessions/2026-11-26-01.md.
+# The image is pinned by digest (the index digest that postgres:17.12-bookworm
+# resolved to on that date). To move to a newer patch release, change tag and
+# digest together and re-run scripts\test.ps1 -Suite all.
+name: glowlabs
+
+services:
+  db:
+    image: postgres:17.12-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${GLOWLABS_DB_ADMIN_USER:-postgres}
+      POSTGRES_PASSWORD: ${GLOWLABS_DB_ADMIN_PASSWORD:?set in .env}
+      POSTGRES_INITDB_ARGS: "--auth=scram-sha-256 --encoding=UTF8 --locale=C"
+    ports:
+      # Loopback only. Never publish this port on 0.0.0.0.
+      - "127.0.0.1:${GLOWLABS_DB_PORT:-55432}:5432"
+    volumes:
+      - glowlabs-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${GLOWLABS_DB_ADMIN_USER:-postgres} -d postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+    shm_size: 256mb
+
+volumes:
+  glowlabs-pgdata:

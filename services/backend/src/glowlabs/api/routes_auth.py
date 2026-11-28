@@ -1,0 +1,141 @@
+"""Login, logout and session introspection."""
+
+from __future__ import annotations
+
+import secrets
+import threading
+import time
+from collections import defaultdict, deque
+
+from fastapi import APIRouter, Depends, Request, Response
+from sqlalchemy import Connection, text
+
+from glowlabs.api.deps import SESSION_COOKIE, AuthContext, DbConn, check_origin, require_session
+from glowlabs.api.errors import ApiError
+from glowlabs.api.schemas import LoginRequest
+from glowlabs.db.engine import set_context
+from glowlabs.domain.permissions import permissions_for
+from glowlabs.security import new_token, token_digest, verify_password
+
+router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
+
+
+class LoginThrottle:
+    """Per-e-mail failed-login limiter. In-memory: resets on API restart and is
+    per process, which is adequate for a single loopback instance. Revisit
+    before remote access is enabled."""
+
+    def __init__(self, max_failures: int = 5, window_seconds: int = 300) -> None:
+        self.max_failures = max_failures
+        self.window = window_seconds
+        self._failures: dict[str, deque[float]] = defaultdict(deque)
+        self._lock = threading.Lock()
+
+    def _prune(self, key: str, now: float) -> deque[float]:
+        entries = self._failures[key]
+        while entries and now - entries[0] > self.window:
+            entries.popleft()
+        return entries
+
+    def blocked(self, key: str) -> bool:
+        with self._lock:
+            return len(self._prune(key, time.monotonic())) >= self.max_failures
+
+    def record_failure(self, key: str) -> None:
+        with self._lock:
+            now = time.monotonic()
+            self._prune(key, now).append(now)
+
+    def reset(self, key: str) -> None:
+        with self._lock:
+            self._failures.pop(key, None)
+
+
+def _me_payload(conn: Connection, auth_user_id, csrf_token: str) -> dict:
+    user = conn.execute(
+        text("SELECT id, email, display_name FROM users WHERE id = :u"), {"u": auth_user_id}
+    ).mappings().one()
+    memberships = conn.execute(
+        text(
+            "SELECT m.organization_id, o.name AS organization_name, o.slug AS organization_slug,"
+            " m.role FROM memberships m JOIN organizations o ON o.id = m.organization_id"
+            " WHERE m.user_id = :u ORDER BY o.name"
+        ),
+        {"u": auth_user_id},
+    ).mappings().all()
+    return {
+        "user": dict(user),
+        "csrf_token": csrf_token,
+        "memberships": [{**dict(m), "permissions": permissions_for(m["role"])} for m in memberships],
+    }
+
+
+@router.post("/login")
+def login(
+    body: LoginRequest,
+    request: Request,
+    response: Response,
+    conn: Connection = DbConn,
+    _: None = Depends(check_origin),
+) -> dict:
+    settings = request.app.state.settings
+    throttle: LoginThrottle = request.app.state.login_throttle
+    email = body.email.lower()
+    if throttle.blocked(email):
+        raise ApiError(429, "too_many_attempts", "Too many failed sign-in attempts.", retryable=True)
+
+    found = conn.execute(text("SELECT * FROM auth_find_user(:e)"), {"e": email}).first()
+    password_ok = verify_password(found.password_hash if found else None, body.password)
+    if not (found and password_ok and found.is_active):
+        throttle.record_failure(email)
+        # Same answer whether the e-mail exists or not.
+        raise ApiError(401, "invalid_credentials", "Invalid e-mail or password.")
+    throttle.reset(email)
+
+    token = new_token()
+    csrf_token = secrets.token_urlsafe(24)
+    set_context(conn, user_id=found.user_id)
+    conn.execute(
+        text(
+            "INSERT INTO sessions (user_id, token_hash, csrf_token, expires_at)"
+            " VALUES (:u, :h, :c, now() + make_interval(hours => :ttl))"
+        ),
+        {"u": found.user_id, "h": token_digest(token), "c": csrf_token, "ttl": settings.session_ttl_hours},
+    )
+    response.set_cookie(
+        SESSION_COOKIE,
+        token,
+        max_age=settings.session_ttl_hours * 3600,
+        httponly=True,
+        samesite="lax",
+        secure=settings.cookie_secure,
+        path="/",
+    )
+    return _me_payload(conn, found.user_id, csrf_token)
+
+
+@router.get("/me")
+def me(auth: AuthContext = Depends(require_session)) -> dict:
+    return _me_payload(auth.conn, auth.user_id, auth.csrf_token)
+
+
+@router.post("/logout")
+def logout(response: Response, auth: AuthContext = Depends(require_session)) -> dict:
+    """Revoke server-side; the cookie alone is not what ends the session."""
+    auth.conn.execute(
+        text("UPDATE sessions SET revoked_at = now() WHERE id = :s AND revoked_at IS NULL"),
+        {"s": auth.session_id},
+    )
+    response.delete_cookie(SESSION_COOKIE, path="/")
+    return {"ok": True}
+
+
+@router.post("/logout-all")
+def logout_all(response: Response, auth: AuthContext = Depends(require_session)) -> dict:
+    """Revoke every session of the current user."""
+    revoked = auth.conn.execute(
+        text("UPDATE sessions SET revoked_at = now() WHERE user_id = :u AND revoked_at IS NULL"),
+        {"u": auth.user_id},
+    ).rowcount
+    response.delete_cookie(SESSION_COOKIE, path="/")
+    return {"ok": True, "revoked_sessions": revoked}

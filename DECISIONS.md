@@ -83,3 +83,60 @@ Estado: PROPUESTO. CLI oficial por principal autorizado, sin habilitar consumo c
 ## ADR-007 — Coordinación por tarea y evidencia de plataforma
 
 Estado: PROPUESTO. Backlog por ID, worktree/rama por tarea después de crear Git, integrador único para contratos/migraciones/locks, handoff por sesión. Pruebas Windows/macOS desde primer slice; Linux en CI y smoke futuro. No declarar soporte Intel/ARM64 por compilar en una sola arquitectura. Véase SESSION_PROTOCOL.md.
+
+## Proposals from the VS-01 implementation session (2026-11-26)
+
+Written in English per the owner's instruction for new technical documentation.
+All four are PROPOSED: implemented reversibly in VS-01, pending owner/Codex
+review. Evidence in docs/sessions/2026-11-26-01.md.
+
+### ADR-010 — PROPOSED: portable PostgreSQL as the development database while Docker is absent
+
+Context: Docker Desktop is not installed on the server PC (uninstalled
+2026-09-30; only a dead Start menu shortcut remained), so ADR-002's Compose
+database could not run. Proposal: keep Compose as the intended engine
+(`infra/compose/compose.yaml`, selected with `GLOWLABS_DB_ENGINE=docker`) and
+allow the official PostgreSQL Windows binaries, unpacked inside the repository
+folder and bound to loopback, as a second engine (`portable`, currently the
+default). Same roles, migrations and scripts for both. The owner approved the
+download for this session. Consequences: no admin rights or machine-wide
+install; not a Windows service, so no start at boot; no pgvector in that build.
+Open: whether to reinstall Docker Desktop (license terms and install are the
+owner's decision) or to make a natively installed PostgreSQL the server
+engine. Validation still missing: the Compose path has never been run.
+
+Update 2026-11-27: the owner installed Docker Desktop 4.100.1 and the Compose
+path was run and passed the full suite (addendum in
+docs/sessions/2026-11-26-01.md). Both engines now work. Still open, owner's
+decision: which engine the server uses. `.env.example` keeps `portable` as the
+default until that is decided.
+
+### ADR-011 — PROPOSED: one Python project for API and worker
+
+IMPLEMENTATION_PLAN sketched `services/api` and `services/worker` as separate
+trees. VS-01 uses one project, `services/backend`, with one package and two
+entry points (`glowlabs.api.app`, `glowlabs.worker.main`) that share the queue
+module and run as separate processes with separate database roles. Reason: the
+queue contract is used by both sides and one lockfile avoids version drift.
+Reversible: the packages have no circular imports and can be split later.
+
+### ADR-012 — PROPOSED: job handlers run in a child process inside a Windows Job Object
+
+Develops ADR-004. Each attempt runs in a child process without database
+credentials in its environment; the worker keeps the lease and commits under
+the fencing token. On Windows the child tree is placed in a Job Object, which
+provides whole-tree termination for cancel/timeout, termination if the worker
+itself dies, and exact CPU/memory accounting. This is the pattern intended for
+the official CLI adapters in F2. Windows-specific by design (ADR-009); on other
+systems the runner falls back to a process-tree sweep and records resource
+figures as not measured.
+
+### ADR-013 — PROPOSED: same-origin web proxy and cookie sessions
+
+The browser talks only to the Next.js origin; a route handler forwards `/api/*`
+to FastAPI on loopback. Sessions are opaque random tokens in an HttpOnly
+SameSite=Lax cookie (digest stored, revocable), with a per-session CSRF token
+and an Origin allow-list. No authorization logic lives in the web tier.
+Password hashing: Argon2id through argon2-cffi. Before remote access: serve
+over HTTPS, set `GLOWLABS_COOKIE_SECURE=true`, move the login throttle out of
+process memory.

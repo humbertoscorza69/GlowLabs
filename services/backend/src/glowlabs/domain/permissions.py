@@ -1,0 +1,24 @@
+"""Role-based permission matrix. Enforced server-side on every operation; the
+web client only uses it to hide controls."""
+
+from __future__ import annotations
+
+ROLES = ("owner", "admin", "editor", "reviewer", "viewer")
+
+PERMISSIONS: dict[str, frozenset[str]] = {
+    "brand:read": frozenset(ROLES),
+    "brand:write": frozenset({"owner", "admin", "editor"}),
+    "job:read": frozenset(ROLES),
+    "job:submit": frozenset({"owner", "admin", "editor"}),
+    "job:cancel": frozenset({"owner", "admin", "editor"}),
+    "audit:read": frozenset({"owner", "admin"}),
+    "usage:read": frozenset({"owner", "admin"}),
+}
+
+
+def role_can(role: str, permission: str) -> bool:
+    return role in PERMISSIONS[permission]
+
+
+def permissions_for(role: str) -> list[str]:
+    return sorted(p for p, roles in PERMISSIONS.items() if role in roles)
