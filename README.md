@@ -2,8 +2,11 @@
 
 Web platform for a marketing agency (Instagram/Reels first). This repository
 currently contains the **VS-01 foundation slice**: login, tenant isolation,
-brands, one durable deterministic job (`brand_snapshot`), audit and usage
-records, and a minimal English/Spanish web interface.
+brands and their goals, one durable deterministic job (`brand_snapshot`), audit
+and usage records, internal budgets with reservations, tenant-isolated file
+storage with export/restore, and a minimal English/Spanish web interface.
+VS-01 is implemented and tested on Windows but **not complete**: review is
+pending and real Safari has not been tested (see `BACKLOG.md`).
 
 Scope, product decisions and history live in the planning documents
 (`START_HERE.md`, `MASTER_SPEC.md`, `DECISIONS.md`, `BACKLOG.md`). The latest
@@ -21,8 +24,11 @@ services/backend/    FastAPI API + job worker (one Python project, two processes
   src/glowlabs/api      HTTP routes, auth, CSRF, tenant context
   src/glowlabs/jobs     PostgreSQL job queue (leases, fencing, idempotency)
   src/glowlabs/worker   worker loop, child-process runner, Windows Job Object
-  src/glowlabs/domain   permissions, deterministic snapshot generator
+  src/glowlabs/domain   permissions, goal rules, deterministic snapshot generator
+  src/glowlabs/budgets  budget reservations and the metered-operation runner
+  src/glowlabs/storage  local asset store, content checks, export/restore, cleanup
   migrations/           Alembic migrations (explicit SQL, RLS policies)
+contracts/           OpenAPI contract generated from the backend (committed)
 infra/compose/       Docker Compose for PostgreSQL (optional engine, see below)
 scripts/             PowerShell lifecycle scripts
 tests/backend/       pytest suite (real PostgreSQL)
@@ -86,6 +92,7 @@ scripts\start.ps1 -Dev        # Next.js dev server instead of the production bui
 scripts\start.ps1 -Rebuild    # rebuild the web app after changing apps\web
 scripts\migrate.ps1           # provision roles + apply migrations
 scripts\seed.ps1              # reload fixtures (idempotent)
+scripts\contract.ps1          # regenerate the API contract and the web client's types
 ```
 
 | Service | Address | Log |
@@ -179,6 +186,68 @@ the outcome only if it still holds the token. Consequences:
 The `brand_snapshot` result is deterministic (same brand data, same bytes) and
 carries `schema_version` and `generator_version`. No AI is involved.
 
+## Goals
+
+A brand has goals: a metric, where the number comes from, a baseline and a
+target with a unit, and a timeframe. They are managed on the brand page and
+under `/api/v1/orgs/{org}/brands/{brand}/goals`.
+
+- An unknown baseline is stored as empty plus a reason, never as zero.
+- Leads, conversions and revenue need a source that records them (web
+  analytics, CRM, store, ads, manual entry). A sales or leads goal needs such a
+  metric. Sales are never inferred from likes.
+- Edits carry the version the user last saw; a concurrent change is refused
+  with "someone else changed this" instead of being overwritten.
+- Archived goals are kept, hidden from the default list and can no longer change.
+
+Goals are not part of the `brand_snapshot` result; that contract
+(`brand_snapshot.v1`) is unchanged.
+
+## Budgets and reservations
+
+Internal spending limits for services that charge per use. Not customer
+billing. The rules are in [docs/budgets.md](docs/budgets.md); in short:
+
+- a budget is a limit per organization, category, optional provider and
+  calendar month, in one currency;
+- an operation reserves an **estimate** before it runs and is refused if that
+  would exceed the limit; afterwards the **actual charge** is recorded, or the
+  reservation is released;
+- estimates and actual charges are separate columns and are never added
+  together as money spent;
+- if the outcome is unknown after the request was sent, the reservation stays
+  held as "needs reconciliation" until an owner or admin records what happened.
+  An unknown charge is never treated as zero;
+- work covered by a fixed subscription or done on this computer does not use a
+  budget.
+
+Owners and admins see the Budgets page. No real metered provider is connected
+yet: the lifecycle is exercised by tests with a fake provider.
+
+## Files
+
+Each brand has files (images, video, audio, PDF, plain text). Uploads are
+stored unchanged under `GLOWLABS_STORAGE_ROOT` (default `.local\storage`,
+gitignored, never inside `apps\`), in a path made only of the organization and
+file IDs. The file name is kept as a label.
+
+- The type is detected from the content; a file whose content does not match
+  its name or declared type is refused, as is anything not on the allow-list.
+- The size limit is `GLOWLABS_UPLOAD_MAX_BYTES` (default 200 MiB). Uploads are
+  streamed to disk, not held in memory.
+- Stored files are read-only and cannot be changed or deleted through the
+  application. Downloads need a session and membership every time and are
+  always saved as a download, never opened by the browser.
+- Two organizations uploading the same bytes get two independent files.
+
+If an upload is interrupted, nothing becomes visible. Leftovers can be listed
+and set aside with:
+
+```powershell
+services\backend\.venv\Scripts\python.exe -m glowlabs.storage.cleanup          # report only
+services\backend\.venv\Scripts\python.exe -m glowlabs.storage.cleanup --apply  # delete partial uploads, quarantine files without a record
+```
+
 ### Usage and cost records
 
 Each attempt writes one append-only usage event. Measured: wall-clock duration,
@@ -205,14 +274,22 @@ differ) and use `t("section.key")`.
 
 ```powershell
 scripts\db.ps1 start
-scripts\test.ps1                    # backend (pytest) + web typecheck + i18n catalogs
-scripts\start.ps1 -Migrate -Seed
-scripts\test.ps1 -Suite e2e         # browser tests in installed Edge and Chrome
+scripts\test.ps1                    # backend (pytest) + web typecheck + unit tests
+scripts\stop.ps1 -KeepDatabase      # the browser tests need the application stopped
+scripts\e2e.ps1                     # browser tests in installed Edge and Chrome
+scripts\e2e.ps1 -Engine docker      # the same, on the Docker Compose database
 ```
 
-Backend tests create and drop their own databases (`glowlabs_test*`) and never
-touch the application database. Browser tests run against the running stack and
-do write jobs into the application database.
+Backend tests create and drop their own databases (`glowlabs_test*`) and use a
+temporary storage directory; they never touch the application database or
+files. `e2e.ps1` starts its own stack on a disposable database (`glowlabs_e2e`)
+and storage directory (`.run\e2e-storage`), without editing `.env`, and stops
+it afterwards. `scripts\test.ps1 -Suite e2e` still exists: it runs the browser
+tests against whatever stack is running and writes into its database.
+
+The suites also check that `contracts\openapi.json` and the generated web
+types match the code. After changing an API model run `scripts\contract.ps1`
+and commit the result.
 
 ### Browser compatibility
 
@@ -231,6 +308,24 @@ scripts\backup.ps1
 scripts\restore.ps1 -BackupFile backups\<file>.dump -TargetDatabase glowlabs_restored
 ```
 
+These two cover the **database only**. To include the files, use the export:
+
+```powershell
+scripts\export.ps1
+scripts\export.ps1 -Verify backups\glowlabs-export-<stamp>
+scripts\restore-export.ps1 -ExportDirectory backups\glowlabs-export-<stamp> `
+    -TargetDatabase glowlabs_restored -TargetStorage .local\storage-restored
+```
+
+An export is a directory with the database dump, every file and a manifest
+with checksums (format `glowlabs.export`, version 1). The dump and the file
+list come from one database snapshot. Restoring checks the whole export first
+and refuses a corrupt or incomplete one; it needs a database name that does
+not exist and an empty directory that is not the application's storage, so it
+cannot overwrite live data. Afterwards it checks every file record of the
+restored database against the restored files. To use the restored copy, set
+`GLOWLABS_DB_NAME` and `GLOWLABS_STORAGE_ROOT` in `.env` and restart.
+
 `backup.ps1` writes a `pg_dump` custom-format file plus a SHA-256 manifest to
 `backups\` (gitignored). `restore.ps1` verifies the checksum, refuses to
 overwrite an existing database, restores into a new one in a single
@@ -247,6 +342,7 @@ first so the roles exist. Keep copies of backups on a different disk.
 | `PostgreSQL failed to start` | Read `.run\logs\postgres.log`. After a crash or forced shutdown, run `scripts\db.ps1 stop` then `start`. |
 | Database connections fail with "server closed the connection unexpectedly" | The server was started from a console that was then killed. `scripts\db.ps1 stop`, then `start`. |
 | Web shows "The GlowLabs API is not reachable" | API is down: check `.run\logs\api.err.log`, then `scripts\start.ps1`. |
+| Upload answers "not accepted" for a valid-looking file | The content, the extension and the declared type must agree, and the type must be on the allow-list (see Files). |
 | Login says too many attempts | Five failures per e-mail in five minutes are blocked. Wait, or restart the API (the counter is in memory). |
 | Web changes not visible | The production build is cached: `scripts\start.ps1 -Rebuild` (after `stop.ps1`), or use `-Dev`. |
 | `No Python at '...\AppData\Roaming\uv\python\...'` | The venv points to an interpreter another program installed in its own private copy of `%APPDATA%` (packaged desktop apps get one). Run `scripts\bootstrap.ps1`: it installs Python into `.local\python` and rebuilds the venv from the lockfile. `scripts\doctor.ps1` detects this. |
@@ -257,5 +353,6 @@ first so the roles exist. Keep copies of backups on a different disk.
 
 ## Not in this slice
 
-Editing engine, manual editor, AI providers, Apify, Meta, billing, asset
-storage, goals, budgets, remote access. See `BACKLOG.md`.
+Editing engine, manual editor, AI providers, Apify, Meta, customer billing,
+transcoding or any processing of uploaded media, user management, remote
+access. See `BACKLOG.md`.

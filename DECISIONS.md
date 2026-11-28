@@ -140,3 +140,64 @@ and an Origin allow-list. No authorization logic lives in the web tier.
 Password hashing: Argon2id through argon2-cffi. Before remote access: serve
 over HTTPS, set `GLOWLABS_COOKIE_SECURE=true`, move the login throttle out of
 process memory.
+
+### ADR-014 — PROPOSED: operational budgets hold estimates, record actual charges, and reconcile unknowns
+
+Session 2026-11-28-01. Full semantics in `docs/budgets.md`. A budget is a limit
+per organization, category, optional provider and calendar month. A metered
+operation reserves an estimate before it runs (atomic per budget, idempotent
+per operation key) and afterwards settles with the actual charge or is
+released. A dispatch marker committed before the request is sent decides what
+recovery may do: never dispatched can be released; dispatched with an unknown
+outcome becomes `reconciliation_required` and keeps holding its estimate until
+an owner or admin resolves it. Estimates and actual charges are separate and
+never summed as spending; unknown is never zero; a fixed subscription is not a
+per-call charge and uses no budget. A job reaching a final state closes its
+open reservations by trigger; an expired lease alone does not.
+
+Provisional business policies awaiting the owner: calendar-month periods, the
+category list (`ai_inference`, `research`, `media_processing`, `other`), a
+24-hour reservation lifetime, owner/admin-only visibility, limits may be
+lowered below what is committed, no carry-over and no currency conversion.
+Not built: rate cards, cost allocation across clients, invoices (F2-05), and
+any real provider adapter.
+
+### ADR-015 — PROPOSED: local asset store addressed by IDs, raw-body uploads, no deduplication
+
+Session 2026-11-28-01. Originals live under a configurable root outside the
+web application, in `assets/<organization>/<asset>`; the path contains only
+UUIDs, the file name is metadata. Every directory level is checked for links
+and reparse points. Upload is the raw request body (file name in a header)
+rather than a multipart form: it streams with bounded memory and needs no
+extra parser dependency. The media type is detected from content against an
+allow-list. The file is finalized first and the row inserted last; a file
+without a row is invisible and is handled by a cleanup tool that quarantines
+rather than deletes. Rows and files are immutable for runtime roles. There is
+no deduplication, within or across tenants, so an upload can never reveal that
+content already exists; the cost is duplicate storage. Export format
+`glowlabs.export` version 1 takes the dump and the asset list from one
+database snapshot; restore requires a new database and an empty directory.
+
+Open points for the owner or later phases: retention and deletion policy
+(F0-06) — nothing can be deleted through the application yet; a per-tenant
+storage quota; the default 200 MiB upload limit; malware scanning is not done;
+object storage remains a later decision (the store is one small class).
+
+### ADR-016 — PROPOSED: OpenAPI contract and generated web types are committed and checked
+
+Session 2026-11-28-01. Every JSON endpoint declares a response model.
+`contracts/openapi.json` is generated from the code and committed;
+`apps/web/src/lib/api-types.gen.ts` is generated from it with
+openapi-typescript 7.13.0 (MIT, development dependency only). The backend and
+web test suites fail when either file is stale; `scripts\contract.ps1`
+regenerates both. The web client still uses its own small `fetch` wrapper;
+only the types are generated.
+
+### ADR-017 — PROPOSED: browser tests run on an isolated stack
+
+Session 2026-11-28-01. `scripts\e2e.ps1` runs the Edge and Chrome tests
+against a disposable database (`glowlabs_e2e`) and storage directory, through
+a test-only override of settings in the process environment
+(`GLOWLABS_TEST_OVERRIDES`, read by `scripts\_common.ps1`). `.env` is never
+edited and the application database receives no test data. The same mechanism
+selects the Docker Compose engine for a run (`-Engine docker`).

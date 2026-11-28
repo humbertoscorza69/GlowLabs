@@ -1,5 +1,26 @@
 # Backlog ejecutable
 
+## Foundation completion — 2026-11-28 (Claude Code): REVIEW, awaiting Codex
+
+Evidence: [docs/sessions/2026-11-28-01.md](docs/sessions/2026-11-28-01.md).
+Committed on branch `work/foundation-completion-2026-11-28` (pushed; not
+merged). "REVIEW" = implemented and tested on Windows, review pending; it is
+not DONE. This table supersedes the statuses of the same IDs further down.
+
+| ID | Status | Implemented and tested in this session | Still missing |
+| --- | --- | --- | --- |
+| F1-01 | REVIEW | First implementation commit; OpenAPI contract and generated web types with drift checks; isolated browser-test runner | Clean-machine run of the install path |
+| F1-02 | REVIEW | Migrations `0004`–`0006` (RLS, composite FKs); upgrade from `0003` with data tested; both application databases upgraded after a backup | — |
+| F1-03 | REVIEW (partial) | Brand goals: API, validation, permissions, optimistic concurrency, audit, UI (EN/ES); 33 tests + browser test | User/membership management; password change |
+| F1-04 | REVIEW | Unchanged; R1–R3 regression tests still pass | — |
+| F1-05 | REVIEW (partial) | Budgets, reservations, ledger, reconciliation, job-end trigger, expiry sweep, internal view (EN/ES); 29 tests with a fake provider | No real metered provider uses it yet; rate cards, allocation, invoices are F2-05; provisional policies need the owner (ADR-014) |
+| F1-06 | REVIEW | Asset store, streamed uploads with limit and content checks, authorized download, immutability, export/restore with verification, cleanup tool, UI (EN/ES); 55 tests + browser tests | Retention/deletion policy (F0-06); storage quota; restore on a second machine |
+| F1-07 | BLOCKED (partial) | Edge and Chrome: 32 browser tests on the Compose engine | Real Safari (needs a Mac and authorized remote access); Codex review of this branch; items above |
+
+Suite on Docker Compose: backend 233 passed, web typecheck + 4 unit tests,
+Edge + Chrome 32 passed. VS-01 is **not complete**. Next: Codex review of the
+branch; owner decisions listed in the handoff.
+
 ## Follow-up review — 2026-11-27
 
 Codex accepts corrections R1/R2 (F1-04), R3 (F1-05) and runtime repair (F1-01).

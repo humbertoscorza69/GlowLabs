@@ -1,5 +1,21 @@
 # Inicio de sesión Codex
 
+## Latest state — 2026-11-28 foundation completion (Claude Code)
+
+The work is now in Git: branch `work/foundation-completion-2026-11-28`, pushed
+to `origin` (github.com/humbertoscorza69/GlowLabs), **not merged, Codex review
+pending**. Read [docs/sessions/2026-11-28-01.md](docs/sessions/2026-11-28-01.md)
+first. Added since the 2026-11-27 review: brand goals (F1-03), operational
+budgets with reservations (F1-05, rules in [docs/budgets.md](docs/budgets.md)),
+tenant-isolated file storage with export/restore (F1-06), a committed OpenAPI
+contract with generated web types, and an isolated browser-test runner
+(`scripts\e2e.ps1`). Schema head is `0006`; both application databases were
+backed up and upgraded in place. Results on Docker Compose: backend 233
+passed, Edge + Chrome 32 passed. Services are stopped; `.env` was not edited
+and still selects the portable engine. VS-01 is still **not complete**: review,
+real Safari and the owner decisions listed in the handoff are open. The blocks
+below are earlier states, kept as history.
+
 ## Latest review — 2026-11-27: R1–R3 accepted by Codex
 
 Follow-up completed with no new actionable findings in the correction scope.
