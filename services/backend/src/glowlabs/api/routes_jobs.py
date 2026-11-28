@@ -11,6 +11,15 @@ from sqlalchemy import text
 from glowlabs.api.deps import OrgContext, require_org
 from glowlabs.api.errors import ApiError, not_found
 from glowlabs.api.schemas import JobCreate
+from glowlabs.api.schemas_out import (
+    AuditEventList,
+    JobCancelResult,
+    JobList,
+    JobOut,
+    JobResultOut,
+    JobSubmitted,
+    UsageEventList,
+)
 from glowlabs.jobs.queue import IdempotencyConflict, request_cancel, submit_job
 
 router = APIRouter(prefix="/api/v1/orgs/{org_id}", tags=["jobs"])
@@ -38,7 +47,7 @@ def _require_job(ctx: OrgContext, job_id: UUID) -> dict:
     return dict(row)
 
 
-@router.post("/jobs")
+@router.post("/jobs", response_model=JobSubmitted)
 def create_job(
     body: JobCreate,
     response: Response,
@@ -71,7 +80,7 @@ def create_job(
     return {**_require_job(ctx, job["id"]), "idempotent_replay": not created}
 
 
-@router.get("/jobs")
+@router.get("/jobs", response_model=JobList)
 def list_jobs(
     ctx: OrgContext = Depends(require_org),
     brand_id: UUID | None = None,
@@ -89,13 +98,13 @@ def list_jobs(
     return {"items": [dict(r) for r in rows]}
 
 
-@router.get("/jobs/{job_id}")
+@router.get("/jobs/{job_id}", response_model=JobOut)
 def get_job(job_id: UUID, ctx: OrgContext = Depends(require_org)) -> dict:
     ctx.require("job:read")
     return _require_job(ctx, job_id)
 
 
-@router.get("/jobs/{job_id}/result")
+@router.get("/jobs/{job_id}/result", response_model=JobResultOut)
 def get_job_result(job_id: UUID, ctx: OrgContext = Depends(require_org)) -> dict:
     ctx.require("job:read")
     _require_job(ctx, job_id)
@@ -111,7 +120,7 @@ def get_job_result(job_id: UUID, ctx: OrgContext = Depends(require_org)) -> dict
     return dict(row)
 
 
-@router.post("/jobs/{job_id}/cancel")
+@router.post("/jobs/{job_id}/cancel", response_model=JobCancelResult)
 def cancel_job(job_id: UUID, ctx: OrgContext = Depends(require_org)) -> dict:
     ctx.require("job:cancel")
     job, outcome = request_cancel(
@@ -124,7 +133,7 @@ def cancel_job(job_id: UUID, ctx: OrgContext = Depends(require_org)) -> dict:
     return {**_require_job(ctx, job_id), "cancel_outcome": outcome}
 
 
-@router.get("/jobs/{job_id}/events")
+@router.get("/jobs/{job_id}/events", response_model=AuditEventList)
 def job_events(job_id: UUID, ctx: OrgContext = Depends(require_org)) -> dict:
     """Timeline of one job, for anyone who may read the job."""
     ctx.require("job:read")
@@ -139,7 +148,7 @@ def job_events(job_id: UUID, ctx: OrgContext = Depends(require_org)) -> dict:
     return {"items": [dict(r) for r in rows]}
 
 
-@router.get("/jobs/{job_id}/usage")
+@router.get("/jobs/{job_id}/usage", response_model=UsageEventList)
 def job_usage(job_id: UUID, ctx: OrgContext = Depends(require_org)) -> dict:
     ctx.require("usage:read")
     _require_job(ctx, job_id)
@@ -149,7 +158,7 @@ def job_usage(job_id: UUID, ctx: OrgContext = Depends(require_org)) -> dict:
     return {"items": [_usage_row(r) for r in rows]}
 
 
-@router.get("/audit-events")
+@router.get("/audit-events", response_model=AuditEventList)
 def list_audit_events(
     ctx: OrgContext = Depends(require_org),
     limit: Annotated[int, Query(ge=1, le=500)] = 100,
@@ -165,7 +174,7 @@ def list_audit_events(
     return {"items": [dict(r) for r in rows]}
 
 
-@router.get("/usage-events")
+@router.get("/usage-events", response_model=UsageEventList)
 def list_usage_events(
     ctx: OrgContext = Depends(require_org),
     limit: Annotated[int, Query(ge=1, le=500)] = 100,

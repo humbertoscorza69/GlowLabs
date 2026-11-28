@@ -1,4 +1,5 @@
 /** Typed client for the GlowLabs API (through the same-origin proxy). */
+import type { components } from "./api-types.gen";
 
 export interface ErrorDetail {
   field: string;
@@ -15,121 +16,23 @@ export class ApiError extends Error {
   }
 }
 
-export interface Membership {
-  organization_id: string;
-  organization_name: string;
-  organization_slug: string;
-  role: string;
-  permissions: string[];
-}
+// Response shapes come from the backend's OpenAPI contract (contracts/openapi.json).
+// Regenerate with scripts\contract.ps1; a stale file fails the test suite.
+type Schemas = components["schemas"];
 
-export interface Me {
-  user: { id: string; email: string; display_name: string };
-  csrf_token: string;
-  memberships: Membership[];
-}
-
-export interface Brand {
-  id: string;
-  organization_id: string;
-  name: string;
-  slug: string;
-  industry: string | null;
-  description: string | null;
-  audience: string | null;
-  primary_locale: string | null;
-  website_url: string | null;
-  instagram_handle: string | null;
-  version: number;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface Goal {
-  id: string;
-  brand_id: string;
-  name: string;
-  goal_type: string;
-  metric: string;
-  metric_label: string | null;
-  data_source: string;
-  unit: string;
-  currency: string | null;
-  direction: string;
-  baseline_value: string | null;
-  baseline_null_reason: string | null;
-  target_value: string;
-  starts_on: string;
-  due_on: string;
-  status: string;
-  version: number;
-}
-
-export interface Budget {
-  id: string;
-  category: string;
-  provider: string | null;
-  period_month: string;
-  currency: string;
-  status: string;
-  version: number;
-  limit_amount: string;
-  actual_settled: string;
-  reserved_estimate: string;
-  unresolved_estimate: string;
-  available: string;
-  over_limit: boolean;
-  unresolved_count: number;
-}
-
-export interface BudgetReservation {
-  id: string;
-  status: string;
-  currency: string;
-  amount_reserved: string;
-  actual_amount: string | null;
-  description: string | null;
-  resolution_reason: string | null;
-  created_at: string;
-}
-
-export interface Asset {
-  id: string;
-  brand_id: string;
-  original_filename: string;
-  media_type: string;
-  size_bytes: number;
-  sha256: string;
-  created_at: string;
-}
-
-export type JobStatus =
-  | "queued"
-  | "running"
-  | "cancel_requested"
-  | "retry_wait"
-  | "succeeded"
-  | "failed"
-  | "cancelled"
-  | "dead_letter";
+export type Membership = Schemas["MembershipOut"];
+export type Me = Schemas["MeOut"];
+export type Brand = Schemas["BrandOut"];
+export type Goal = Schemas["GoalOut"];
+export type Budget = Schemas["BudgetOut"];
+export type BudgetReservation = Schemas["ReservationOut"];
+export type Asset = Schemas["AssetOut"];
+export type Job = Schemas["JobOut"];
+export type JobStatus = Job["status"];
+export type AuditEvent = Schemas["AuditEventOut"];
+export type UsageEvent = Schemas["UsageEventOut"];
 
 export const TERMINAL_STATUSES: JobStatus[] = ["succeeded", "failed", "cancelled", "dead_letter"];
-
-export interface Job {
-  id: string;
-  brand_id: string;
-  kind: string;
-  schema_version: string;
-  status: JobStatus;
-  attempt: number;
-  max_attempts: number;
-  progress: number;
-  progress_stage: string | null;
-  error: { code: string } | null;
-  created_at: string;
-  started_at: string | null;
-  finished_at: string | null;
-}
 
 export interface SnapshotIssue {
   field: string;
@@ -137,47 +40,15 @@ export interface SnapshotIssue {
   severity: "error" | "warning";
 }
 
-export interface JobResult {
-  job_id: string;
-  schema_version: string;
-  result_hash: string;
-  created_at: string;
+/** The contract types "result" as an open object; its shape depends on
+ * "schema_version". This is the brand_snapshot.v1 part the UI reads. */
+export type JobResult = Omit<Schemas["JobResultOut"], "result"> & {
   result: {
     validation: { status: string; issues: SnapshotIssue[] };
     completeness: { percent: number };
     [key: string]: unknown;
   };
-}
-
-export interface AuditEvent {
-  id: string;
-  actor_label: string;
-  action: string;
-  entity_type: string;
-  job_id: string | null;
-  data: Record<string, unknown>;
-  created_at: string;
-}
-
-export interface UsageEvent {
-  id: string;
-  job_id: string;
-  attempt: number;
-  outcome: string;
-  usage_source: string;
-  duration_ms: number | null;
-  cpu_user_ms: number | null;
-  cpu_system_ms: number | null;
-  peak_memory_bytes: number | null;
-  resources_null_reason: string | null;
-  input_tokens: number | null;
-  output_tokens: number | null;
-  tokens_null_reason: string | null;
-  cost_amount: string | null;
-  cost_currency: string | null;
-  cost_null_reason: string | null;
-  created_at: string;
-}
+};
 
 let csrfToken = "";
 

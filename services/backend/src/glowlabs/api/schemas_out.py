@@ -1,0 +1,158 @@
+"""Response models of the foundation endpoints. They put the response shapes
+into the OpenAPI contract, from which the web client's types are generated
+(``scripts\\contract.ps1``). Decimals travel as strings; unknown values are
+``null`` next to a reason field."""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Any, Literal
+from uuid import UUID
+
+from pydantic import BaseModel
+
+JobStatus = Literal[
+    "queued", "running", "cancel_requested", "retry_wait",
+    "succeeded", "failed", "cancelled", "dead_letter",
+]
+
+
+class UserOut(BaseModel):
+    id: UUID
+    email: str
+    display_name: str
+
+
+class MembershipOut(BaseModel):
+    organization_id: UUID
+    organization_name: str
+    organization_slug: str
+    role: Literal["owner", "admin", "editor", "reviewer", "viewer"]
+    permissions: list[str]
+
+
+class MeOut(BaseModel):
+    user: UserOut
+    csrf_token: str
+    memberships: list[MembershipOut]
+
+
+class BrandOut(BaseModel):
+    id: UUID
+    organization_id: UUID
+    name: str
+    slug: str
+    industry: str | None
+    description: str | None
+    audience: str | None
+    primary_locale: str | None
+    website_url: str | None
+    instagram_handle: str | None
+    version: int
+    created_by: UUID | None
+    created_at: datetime
+    updated_at: datetime
+
+
+class BrandList(BaseModel):
+    items: list[BrandOut]
+
+
+class JobOut(BaseModel):
+    id: UUID
+    organization_id: UUID
+    brand_id: UUID
+    kind: Literal["brand_snapshot"]
+    schema_version: str
+    status: JobStatus
+    attempt: int
+    max_attempts: int
+    progress: int
+    progress_stage: str | None
+    error: dict[str, Any] | None
+    created_by: UUID
+    created_at: datetime
+    started_at: datetime | None
+    finished_at: datetime | None
+    cancel_requested_at: datetime | None
+
+
+class JobSubmitted(JobOut):
+    # True when the Idempotency-Key matched an earlier request.
+    idempotent_replay: bool
+
+
+class JobCancelResult(JobOut):
+    cancel_outcome: Literal["cancelled", "cancel_requested", "already_requested"]
+
+
+class JobList(BaseModel):
+    items: list[JobOut]
+
+
+class JobResultOut(BaseModel):
+    job_id: UUID
+    schema_version: str
+    # Shape defined by ``schema_version`` (see glowlabs.domain.snapshot).
+    result: dict[str, Any]
+    result_hash: str
+    attempt: int
+    created_at: datetime
+
+
+class AuditEventOut(BaseModel):
+    id: UUID
+    actor_label: str
+    action: str
+    entity_type: str
+    entity_id: UUID | None
+    job_id: UUID | None
+    data: dict[str, Any]
+    created_at: datetime
+
+
+class AuditEventList(BaseModel):
+    items: list[AuditEventOut]
+
+
+class UsageEventOut(BaseModel):
+    id: UUID
+    organization_id: UUID
+    job_id: UUID
+    attempt: int
+    kind: str
+    outcome: str
+    usage_source: str
+    duration_ms: int | None
+    cpu_user_ms: int | None
+    cpu_system_ms: int | None
+    peak_memory_bytes: int | None
+    resources_null_reason: str | None
+    provider: str | None
+    model: str | None
+    input_tokens: int | None
+    output_tokens: int | None
+    tokens_null_reason: str | None
+    # Decimal as a string, never a float.
+    cost_amount: str | None
+    cost_currency: str | None
+    cost_kind: Literal["actual", "estimated", "allocated"] | None
+    cost_null_reason: str | None
+    created_at: datetime
+
+
+class UsageEventList(BaseModel):
+    items: list[UsageEventOut]
+
+
+class Ok(BaseModel):
+    ok: bool
+
+
+class LogoutAllResult(Ok):
+    revoked_sessions: int
+
+
+class Health(BaseModel):
+    status: str
+    version: str

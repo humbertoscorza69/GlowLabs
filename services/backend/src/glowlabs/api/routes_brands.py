@@ -12,6 +12,7 @@ from sqlalchemy.exc import IntegrityError
 from glowlabs.api.deps import OrgContext, require_org
 from glowlabs.api.errors import ApiError, not_found
 from glowlabs.api.schemas import BrandCreate, BrandUpdate
+from glowlabs.api.schemas_out import BrandList, BrandOut
 from glowlabs.jobs.queue import audit
 
 router = APIRouter(prefix="/api/v1/orgs/{org_id}/brands", tags=["brands"])
@@ -27,14 +28,14 @@ _EDITABLE = (
 )
 
 
-@router.get("")
+@router.get("", response_model=BrandList)
 def list_brands(ctx: OrgContext = Depends(require_org)) -> dict:
     ctx.require("brand:read")
     rows = ctx.conn.execute(text("SELECT * FROM brands ORDER BY name, id")).mappings().all()
     return {"items": [dict(r) for r in rows]}
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=201, response_model=BrandOut)
 def create_brand(body: BrandCreate, ctx: OrgContext = Depends(require_org)) -> dict:
     ctx.require("brand:write")
     values = body.model_dump()
@@ -69,7 +70,7 @@ def create_brand(body: BrandCreate, ctx: OrgContext = Depends(require_org)) -> d
     return dict(row)
 
 
-@router.get("/{brand_id}")
+@router.get("/{brand_id}", response_model=BrandOut)
 def get_brand(brand_id: UUID, ctx: OrgContext = Depends(require_org)) -> dict:
     ctx.require("brand:read")
     row = ctx.conn.execute(
@@ -80,7 +81,7 @@ def get_brand(brand_id: UUID, ctx: OrgContext = Depends(require_org)) -> dict:
     return dict(row)
 
 
-@router.patch("/{brand_id}")
+@router.patch("/{brand_id}", response_model=BrandOut)
 def update_brand(
     brand_id: UUID, body: BrandUpdate, response: Response, ctx: OrgContext = Depends(require_org)
 ) -> dict:

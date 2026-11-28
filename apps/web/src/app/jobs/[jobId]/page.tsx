@@ -110,7 +110,7 @@ export default function JobPage() {
               {job.error && (
                 <>
                   <dt>{t("jobs.error")}</dt>
-                  <dd>{tCode("errors", job.error.code, "errors.unknown")}</dd>
+                  <dd>{tCode("errors", typeof job.error.code === "string" ? job.error.code : null, "errors.unknown")}</dd>
                 </>
               )}
             </dl>

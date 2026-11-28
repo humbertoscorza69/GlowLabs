@@ -20,6 +20,7 @@ from glowlabs.api import (
     routes_jobs,
 )
 from glowlabs.api.errors import install_error_handlers
+from glowlabs.api.schemas_out import Health
 from glowlabs.config import Settings, get_settings
 from glowlabs.db.engine import make_engine
 from glowlabs.storage.local import LocalAssetStore
@@ -57,7 +58,7 @@ def create_app(settings: Settings | None = None, engine: Engine | None = None) -
     app.include_router(routes_budgets.router)
     app.include_router(routes_assets.router)
 
-    @app.get("/api/v1/health", tags=["system"])
+    @app.get("/api/v1/health", tags=["system"], response_model=Health)
     def health() -> dict:
         with engine.connect() as conn:
             conn.execute(text("SELECT 1"))

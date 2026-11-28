@@ -14,6 +14,7 @@ from glowlabs.api.deps import SESSION_COOKIE, AuthContext, DbConn, check_origin,
 from glowlabs.api.errors import ApiError
 from glowlabs.api.schemas import LoginRequest
 from glowlabs.db.engine import set_context
+from glowlabs.api.schemas_out import LogoutAllResult, MeOut, Ok
 from glowlabs.domain.permissions import permissions_for
 from glowlabs.security import new_token, token_digest, verify_password
 
@@ -70,7 +71,7 @@ def _me_payload(conn: Connection, auth_user_id, csrf_token: str) -> dict:
     }
 
 
-@router.post("/login")
+@router.post("/login", response_model=MeOut)
 def login(
     body: LoginRequest,
     request: Request,
@@ -114,12 +115,12 @@ def login(
     return _me_payload(conn, found.user_id, csrf_token)
 
 
-@router.get("/me")
+@router.get("/me", response_model=MeOut)
 def me(auth: AuthContext = Depends(require_session)) -> dict:
     return _me_payload(auth.conn, auth.user_id, auth.csrf_token)
 
 
-@router.post("/logout")
+@router.post("/logout", response_model=Ok)
 def logout(response: Response, auth: AuthContext = Depends(require_session)) -> dict:
     """Revoke server-side; the cookie alone is not what ends the session."""
     auth.conn.execute(
@@ -130,7 +131,7 @@ def logout(response: Response, auth: AuthContext = Depends(require_session)) -> 
     return {"ok": True}
 
 
-@router.post("/logout-all")
+@router.post("/logout-all", response_model=LogoutAllResult)
 def logout_all(response: Response, auth: AuthContext = Depends(require_session)) -> dict:
     """Revoke every session of the current user."""
     revoked = auth.conn.execute(
