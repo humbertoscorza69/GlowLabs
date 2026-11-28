@@ -34,6 +34,18 @@ function Read-GlowEnv {
         if ($idx -lt 1) { continue }
         $values[$trimmed.Substring(0, $idx).Trim()] = $trimmed.Substring($idx + 1).Trim()
     }
+    # Test-only overrides, e.g. "GLOWLABS_DB_NAME=glowlabs_e2e;GLOWLABS_STORAGE_ROOT=.run/e2e".
+    # Set by scripts\e2e.ps1 for its own run so an isolated test stack never
+    # needs an edit of .env. Nothing sets this variable in normal use.
+    if ($env:GLOWLABS_TEST_OVERRIDES) {
+        foreach ($pair in $env:GLOWLABS_TEST_OVERRIDES.Split(';')) {
+            $idx = $pair.IndexOf('=')
+            if ($idx -lt 1) { continue }
+            $key = $pair.Substring(0, $idx).Trim()
+            if ($key -notlike 'GLOWLABS_*') { throw "Test override '$key' is not a GLOWLABS_ setting." }
+            $values[$key] = $pair.Substring($idx + 1).Trim()
+        }
+    }
     return $values
 }
 

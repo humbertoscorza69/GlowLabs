@@ -1,0 +1,67 @@
+<#
+.SYNOPSIS
+  Run the browser tests (Edge and Chrome) against an isolated test stack.
+.DESCRIPTION
+  Starts API, worker and web on the usual loopback ports, but pointed at a
+  disposable database (glowlabs_e2e, dropped and rebuilt on every run) and a
+  disposable storage directory (.run\e2e-storage). The application database,
+  the application's files and .env are not touched: the test settings exist
+  only in this run's process environment.
+  The application must be stopped first (the test stack uses the same ports).
+  Everything this script starts is stopped at the end; the database server is
+  left as it was found.
+.EXAMPLE
+  scripts\e2e.ps1
+  scripts\e2e.ps1 -Engine docker      # use the Docker Compose database for this run
+  scripts\e2e.ps1 -NoBuild            # reuse the existing web build
+#>
+[CmdletBinding()]
+param(
+    [ValidateSet('', 'portable', 'docker')]
+    [string]$Engine = '',
+    [switch]$NoBuild
+)
+. "$PSScriptRoot\_common.ps1"
+
+$database = 'glowlabs_e2e'
+$storage  = Join-Path $RunDir 'e2e-storage'
+$overrides = "GLOWLABS_DB_NAME=$database;GLOWLABS_STORAGE_ROOT=$storage;GLOWLABS_UPLOAD_MAX_BYTES=1048576;GLOWLABS_SNAPSHOT_STEP_DELAY_MS=0"
+if ($Engine) { $overrides += ";GLOWLABS_DB_ENGINE=$Engine" }
+$env:GLOWLABS_TEST_OVERRIDES = $overrides
+$env:VIRTUAL_ENV = $null
+
+$started = $false
+$databaseWasRunning = $false
+try {
+    $cfg = Import-GlowEnv
+    $dbPort = [int](Get-GlowSetting $cfg 'GLOWLABS_DB_PORT' '55432')
+    foreach ($setting in 'GLOWLABS_API_PORT', 'GLOWLABS_WEB_PORT') {
+        $port = [int]$cfg[$setting]
+        if (Test-PortListening $port) {
+            throw "Port $port is in use. Stop the application first: scripts\stop.ps1 -KeepDatabase"
+        }
+    }
+    $databaseWasRunning = Test-PortListening $dbPort
+    & "$PSScriptRoot\db.ps1" start
+
+    # Disposable by name: this script only ever drops glowlabs_e2e.
+    Invoke-Native $VenvPython @('-m', 'glowlabs.db.provision', '--database', $database, '--drop')
+    Invoke-Native $VenvPython @('-m', 'glowlabs.db.migrate', '--database', $database)
+    Invoke-Native $VenvPython @('-m', 'glowlabs.seed', '--database', $database)
+    if (Test-Path $storage) {
+        Get-ChildItem $storage -Recurse -File | ForEach-Object { $_.IsReadOnly = $false }
+        Remove-Item $storage -Recurse -Force
+    }
+
+    $started = $true
+    if ($NoBuild) { & "$PSScriptRoot\start.ps1" } else { & "$PSScriptRoot\start.ps1" -Rebuild }
+    Write-Host "== e2e (Edge, Chrome) on database '$database' =="
+    Invoke-Native 'pnpm.cmd' @('test:e2e') $WebDir
+} finally {
+    if ($started) {
+        if ($databaseWasRunning) { & "$PSScriptRoot\stop.ps1" -KeepDatabase } else { & "$PSScriptRoot\stop.ps1" }
+    } elseif (-not $databaseWasRunning -and (Test-PortListening ([int](Get-GlowSetting (Read-GlowEnv) 'GLOWLABS_DB_PORT' '55432')))) {
+        & "$PSScriptRoot\db.ps1" stop
+    }
+    $env:GLOWLABS_TEST_OVERRIDES = $null
+}
