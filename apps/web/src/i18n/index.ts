@@ -55,6 +55,8 @@ export interface Formatters {
   percent(value: number): string;
   duration(ms: number): string;
   bytes(value: number): string;
+  /** File size in the largest unit that keeps it readable. */
+  fileSize(value: number): string;
   currency(amount: string, currency: string): string;
 }
 
@@ -79,6 +81,12 @@ export function formatters(locale: Locale): Formatters {
     percent: (value) => percent.format(value / 100),
     duration: (ms) => (ms < 1000 ? unit("millisecond").format(ms) : unit("second", 2).format(ms / 1000)),
     bytes: (value) => unit("megabyte", 1).format(value / (1024 * 1024)),
+    fileSize: (value) =>
+      value < 1024
+        ? unit("byte").format(value)
+        : value < 1024 * 1024
+          ? unit("kilobyte", 1).format(value / 1024)
+          : unit("megabyte", 1).format(value / (1024 * 1024)),
     currency: (amount, currency) =>
       new Intl.NumberFormat(locale, { style: "currency", currency }).format(Number(amount)),
   };

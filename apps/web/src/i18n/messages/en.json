@@ -68,7 +68,8 @@
     "limit_amount": "Limit",
     "actual_amount": "Actual charge",
     "note": "Note",
-    "resolution": "Resolution"
+    "resolution": "Resolution",
+    "file": "File"
   },
   "brands": {
     "title": "Brands",
@@ -180,7 +181,9 @@
     "budget.reservation_dispatched": "Metered request sent",
     "budget.reservation_settled": "Actual charge recorded",
     "budget.reservation_released": "Reservation released",
-    "budget.reservation_reconciliation_required": "Charge unknown, needs reconciliation"
+    "budget.reservation_reconciliation_required": "Charge unknown, needs reconciliation",
+    "asset.uploaded": "File uploaded",
+    "asset.downloaded": "File downloaded"
   },
   "usage": {
     "outcome": "Outcome",
@@ -244,7 +247,14 @@
     "budget_not_found": "Budget not found.",
     "budget_exists": "A budget for this category, provider and month already exists.",
     "reservation_not_found": "Reservation not found.",
-    "reservation_not_awaiting_reconciliation": "This reservation is not waiting for reconciliation."
+    "reservation_not_awaiting_reconciliation": "This reservation is not waiting for reconciliation.",
+    "asset_not_found": "File not found.",
+    "upload_too_large": "The file is larger than the upload limit.",
+    "unsupported_media_type": "This kind of file is not accepted.",
+    "media_type_mismatch": "The file's content does not match its name or declared type.",
+    "storage_path_unsafe": "The file could not be stored safely. Tell the administrator.",
+    "asset_file_missing": "The stored file is missing. Tell the administrator.",
+    "storage_error": "The file could not be stored. Try again."
   },
   "validation": {
     "generic": "{field}: value is not valid.",
@@ -276,7 +286,11 @@
     "date_parsing": "{field}: enter a valid date.",
     "literal_error": "{field}: choose one of the listed options.",
     "value_error": "{field}: the values do not fit together.",
-    "date_from_datetime_inexact": "{field}: enter a valid date."
+    "date_from_datetime_inexact": "{field}: enter a valid date.",
+    "empty_upload": "{field}: the file is empty.",
+    "too_large": "{field}: larger than the upload limit.",
+    "unsupported_media_type": "{field}: this kind of file is not accepted.",
+    "media_type_mismatch": "{field}: the content does not match the name or type."
   },
   "goals": {
     "title": "Goals",
@@ -400,5 +414,35 @@
     "outcome_unknown_after_dispatch": "no answer after the request was sent",
     "provider_cannot_confirm_earlier_attempt": "the provider could not confirm an earlier attempt",
     "confirmed_no_charge": "a person confirmed nothing was charged"
+  },
+  "assets": {
+    "title": "Files",
+    "help": "Original files for this brand. They are stored unchanged, visible only to this organization, and always downloaded rather than opened in the browser.",
+    "empty": "No files yet.",
+    "file": "File",
+    "type": "Type",
+    "size": "Size",
+    "checksum": "Checksum (SHA-256)",
+    "uploaded": "Uploaded",
+    "choose": "Choose a file to upload",
+    "accepted": "Images (JPEG, PNG, GIF, WebP, HEIC), video (MP4, MOV, WebM), audio (MP3, M4A, WAV), PDF and plain text.",
+    "upload": "Upload file",
+    "uploading": "Uploading…",
+    "downloadNamed": "Download {name}"
+  },
+  "mediaTypes": {
+    "image/jpeg": "JPEG image",
+    "image/png": "PNG image",
+    "image/gif": "GIF image",
+    "image/webp": "WebP image",
+    "image/heic": "HEIC image",
+    "video/mp4": "MP4 video",
+    "video/quicktime": "QuickTime video",
+    "video/webm": "WebM video",
+    "audio/mpeg": "MP3 audio",
+    "audio/mp4": "M4A audio",
+    "audio/wav": "WAV audio",
+    "application/pdf": "PDF document",
+    "text/plain": "Plain text"
   }
 }

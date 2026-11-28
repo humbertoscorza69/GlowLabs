@@ -33,9 +33,12 @@ TABLES = (
 
 
 @pytest.fixture(scope="session")
-def settings() -> Settings:
+def settings(tmp_path_factory) -> Settings:
     return Settings(
         db_name=TEST_DB,
+        # Throwaway storage root: tests never touch the application's files.
+        storage_root=str(tmp_path_factory.mktemp("storage")),
+        upload_max_bytes=64 * 1024,
         job_retry_base_seconds=0.05,
         job_attempt_timeout_seconds=30,
         worker_poll_seconds=0.05,

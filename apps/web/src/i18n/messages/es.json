@@ -68,7 +68,8 @@
     "limit_amount": "Límite",
     "actual_amount": "Cargo real",
     "note": "Nota",
-    "resolution": "Resolución"
+    "resolution": "Resolución",
+    "file": "Archivo"
   },
   "brands": {
     "title": "Marcas",
@@ -180,7 +181,9 @@
     "budget.reservation_dispatched": "Petición de pago por uso enviada",
     "budget.reservation_settled": "Cargo real registrado",
     "budget.reservation_released": "Reserva liberada",
-    "budget.reservation_reconciliation_required": "Cargo desconocido, pendiente de conciliar"
+    "budget.reservation_reconciliation_required": "Cargo desconocido, pendiente de conciliar",
+    "asset.uploaded": "Archivo subido",
+    "asset.downloaded": "Archivo descargado"
   },
   "usage": {
     "outcome": "Resultado",
@@ -244,7 +247,14 @@
     "budget_not_found": "No se encontró el presupuesto.",
     "budget_exists": "Ya existe un presupuesto para esta categoría, proveedor y mes.",
     "reservation_not_found": "No se encontró la reserva.",
-    "reservation_not_awaiting_reconciliation": "Esta reserva no está pendiente de conciliar."
+    "reservation_not_awaiting_reconciliation": "Esta reserva no está pendiente de conciliar.",
+    "asset_not_found": "No se encontró el archivo.",
+    "upload_too_large": "El archivo supera el límite de subida.",
+    "unsupported_media_type": "Este tipo de archivo no se admite.",
+    "media_type_mismatch": "El contenido del archivo no coincide con su nombre o con el tipo declarado.",
+    "storage_path_unsafe": "No se pudo guardar el archivo de forma segura. Avisa al administrador.",
+    "asset_file_missing": "Falta el archivo guardado. Avisa al administrador.",
+    "storage_error": "No se pudo guardar el archivo. Inténtalo de nuevo."
   },
   "validation": {
     "generic": "{field}: el valor no es válido.",
@@ -276,7 +286,11 @@
     "date_parsing": "{field}: introduce una fecha válida.",
     "literal_error": "{field}: elige una de las opciones de la lista.",
     "value_error": "{field}: los valores no encajan entre sí.",
-    "date_from_datetime_inexact": "{field}: introduce una fecha válida."
+    "date_from_datetime_inexact": "{field}: introduce una fecha válida.",
+    "empty_upload": "{field}: el archivo está vacío.",
+    "too_large": "{field}: supera el límite de subida.",
+    "unsupported_media_type": "{field}: este tipo de archivo no se admite.",
+    "media_type_mismatch": "{field}: el contenido no coincide con el nombre o el tipo."
   },
   "goals": {
     "title": "Objetivos",
@@ -400,5 +414,35 @@
     "outcome_unknown_after_dispatch": "sin respuesta después de enviar la petición",
     "provider_cannot_confirm_earlier_attempt": "el proveedor no pudo confirmar un intento anterior",
     "confirmed_no_charge": "una persona confirmó que no se cobró nada"
+  },
+  "assets": {
+    "title": "Archivos",
+    "help": "Archivos originales de esta marca. Se guardan sin cambios, solo los ve esta organización y siempre se descargan en lugar de abrirse en el navegador.",
+    "empty": "Todavía no hay archivos.",
+    "file": "Archivo",
+    "type": "Tipo",
+    "size": "Tamaño",
+    "checksum": "Suma de comprobación (SHA-256)",
+    "uploaded": "Subido",
+    "choose": "Elige un archivo para subir",
+    "accepted": "Imágenes (JPEG, PNG, GIF, WebP, HEIC), vídeo (MP4, MOV, WebM), audio (MP3, M4A, WAV), PDF y texto sin formato.",
+    "upload": "Subir archivo",
+    "uploading": "Subiendo…",
+    "downloadNamed": "Descargar {name}"
+  },
+  "mediaTypes": {
+    "image/jpeg": "Imagen JPEG",
+    "image/png": "Imagen PNG",
+    "image/gif": "Imagen GIF",
+    "image/webp": "Imagen WebP",
+    "image/heic": "Imagen HEIC",
+    "video/mp4": "Vídeo MP4",
+    "video/quicktime": "Vídeo QuickTime",
+    "video/webm": "Vídeo WebM",
+    "audio/mpeg": "Audio MP3",
+    "audio/mp4": "Audio M4A",
+    "audio/wav": "Audio WAV",
+    "application/pdf": "Documento PDF",
+    "text/plain": "Texto sin formato"
   }
 }

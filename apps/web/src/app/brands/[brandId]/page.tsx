@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { AssetsSection } from "@/components/assets";
 import { GoalsSection } from "@/components/goals";
 import { ErrorMessage, StatusBadge, usePolling } from "@/components/ui";
 import { useLocale } from "@/i18n/LocaleProvider";
@@ -95,6 +96,7 @@ export default function BrandDetailPage() {
           </section>
 
           {orgId && <GoalsSection orgId={orgId} brandId={brandId} canWrite={can("goal:write")} />}
+          {orgId && <AssetsSection orgId={orgId} brandId={brandId} canWrite={can("asset:write")} />}
 
           <section className="card" aria-labelledby="snapshot-title">
             <h2 id="snapshot-title">{t("jobs.snapshotTitle")}</h2>

@@ -3,6 +3,7 @@ repository-root ``.env`` file; nothing here is a secret default."""
 
 from __future__ import annotations
 
+import os
 from functools import lru_cache
 from pathlib import Path
 
@@ -47,6 +48,10 @@ class Settings(BaseSettings):
 
     seed_password: str = ""
 
+    # Asset storage. Relative paths are resolved from the repository root.
+    storage_root: str = ".local/storage"
+    upload_max_bytes: int = 200 * 1024 * 1024
+
     @field_validator("api_host")
     @classmethod
     def _loopback_only(cls, value: str) -> str:
@@ -55,6 +60,25 @@ class Settings(BaseSettings):
         if value not in LOOPBACK_HOSTS:
             raise ValueError("GLOWLABS_API_HOST must be a loopback address")
         return value
+
+    @field_validator("upload_max_bytes")
+    @classmethod
+    def _positive_limit(cls, value: int) -> int:
+        if value < 1:
+            raise ValueError("GLOWLABS_UPLOAD_MAX_BYTES must be positive")
+        return value
+
+    @property
+    def storage_path(self) -> Path:
+        """Absolute storage root. Never inside a directory the web server
+        publishes: uploads are only ever served through the authorized API."""
+        path = Path(self.storage_root)
+        path = path if path.is_absolute() else REPO_ROOT / path
+        path = Path(os.path.abspath(path))
+        web = REPO_ROOT / "apps"
+        if path == web or web in path.parents:
+            raise ValueError("GLOWLABS_STORAGE_ROOT must not be inside the web application")
+        return path
 
     @property
     def origins(self) -> list[str]:

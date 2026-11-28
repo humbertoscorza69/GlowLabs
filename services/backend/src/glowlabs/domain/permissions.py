@@ -8,6 +8,8 @@ ROLES = ("owner", "admin", "editor", "reviewer", "viewer")
 PERMISSIONS: dict[str, frozenset[str]] = {
     "brand:read": frozenset(ROLES),
     "brand:write": frozenset({"owner", "admin", "editor"}),
+    "asset:read": frozenset(ROLES),
+    "asset:write": frozenset({"owner", "admin", "editor"}),
     "goal:read": frozenset(ROLES),
     "goal:write": frozenset({"owner", "admin", "editor"}),
     "job:read": frozenset(ROLES),

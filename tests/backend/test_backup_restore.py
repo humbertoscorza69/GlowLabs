@@ -18,7 +18,7 @@ from glowlabs.worker.main import Worker
 RESTORE_DB = "glowlabs_test_restore"
 TABLES = ("users", "sessions", "organizations", "memberships", "brands", "jobs",
           "job_results", "audit_events", "usage_events", "brand_goals", "budgets",
-          "budget_reservations", "budget_ledger", "alembic_version")
+          "budget_reservations", "budget_ledger", "assets", "alembic_version")
 
 
 def _pg_tool(name: str) -> str | None:

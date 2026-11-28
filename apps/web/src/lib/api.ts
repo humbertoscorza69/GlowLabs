@@ -93,6 +93,16 @@ export interface BudgetReservation {
   created_at: string;
 }
 
+export interface Asset {
+  id: string;
+  brand_id: string;
+  original_filename: string;
+  media_type: string;
+  size_bytes: number;
+  sha256: string;
+  created_at: string;
+}
+
 export type JobStatus =
   | "queued"
   | "running"
@@ -196,11 +206,39 @@ export async function api<T>(
   } catch {
     throw new ApiError(0, "network");
   }
+  return parse<T>(response);
+}
+
+async function parse<T>(response: Response): Promise<T> {
   const payload = await response.json().catch(() => null);
   if (!response.ok) {
     throw new ApiError(response.status, payload?.error?.code ?? "unknown", payload?.error?.details ?? []);
   }
   return payload as T;
+}
+
+/** Upload one file as the raw request body. The name travels in a header and
+ * is stored as a label only; the server decides the type from the content. */
+export async function uploadFile<T>(path: string, file: File): Promise<T> {
+  const headers: Record<string, string> = {
+    accept: "application/json",
+    "content-type": file.type || "application/octet-stream",
+    "x-filename": encodeURIComponent(file.name),
+  };
+  if (csrfToken) headers["x-csrf-token"] = csrfToken;
+  let response: Response;
+  try {
+    response = await fetch(`/api/v1${path}`, {
+      method: "POST",
+      headers,
+      body: file,
+      credentials: "same-origin",
+      cache: "no-store",
+    });
+  } catch {
+    throw new ApiError(0, "network");
+  }
+  return parse<T>(response);
 }
 
 export function newIdempotencyKey(): string {
