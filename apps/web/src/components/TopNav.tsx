@@ -29,7 +29,7 @@ export function LanguageSelector() {
 
 export function TopNav() {
   const { t } = useLocale();
-  const { me, membership, setOrganization, signOut } = useSession();
+  const { me, membership, setOrganization, signOut, can } = useSession();
   const pathname = usePathname();
   const current = (href: string) => (pathname.startsWith(href) ? "page" : undefined);
 
@@ -47,6 +47,11 @@ export function TopNav() {
           <Link href="/activity" aria-current={current("/activity")}>
             {t("nav.activity")}
           </Link>
+          {can("budget:read") && (
+            <Link href="/budgets" aria-current={current("/budgets")}>
+              {t("nav.budgets")}
+            </Link>
+          )}
         </nav>
       )}
       <div className="topnav-right">

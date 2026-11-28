@@ -15,6 +15,8 @@ PERMISSIONS: dict[str, frozenset[str]] = {
     "job:cancel": frozenset({"owner", "admin", "editor"}),
     "audit:read": frozenset({"owner", "admin"}),
     "usage:read": frozenset({"owner", "admin"}),
+    "budget:read": frozenset({"owner", "admin"}),
+    "budget:write": frozenset({"owner", "admin"}),
 }
 
 

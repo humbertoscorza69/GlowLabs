@@ -26,6 +26,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from glowlabs.config import Settings, get_settings
 from glowlabs.db.engine import make_engine, tenant_tx
+from glowlabs.budgets import service as budgets
 from glowlabs.domain.snapshot import SCHEMA_VERSION
 from glowlabs.jobs import queue
 from glowlabs.jobs.queue import Claim, StaleLeaseError, Usage
@@ -35,6 +36,7 @@ logger = logging.getLogger("glowlabs.worker")
 
 DEFAULT_HANDLER = [sys.executable, "-X", "utf8", "-m", "glowlabs.worker.handler_main"]
 MAX_RETRY_DELAY_SECONDS = 300.0
+BUDGET_SWEEP_SECONDS = 60.0
 
 _BRAND_FIELDS = (
     "id, organization_id, version, name, slug, industry, description, audience,"
@@ -65,8 +67,12 @@ class Worker:
 
     def run_forever(self) -> None:
         logger.info("worker %s started", self.worker_id)
+        next_sweep = 0.0
         while not self.shutdown.is_set():
             try:
+                if time.monotonic() >= next_sweep:
+                    next_sweep = time.monotonic() + BUDGET_SWEEP_SECONDS
+                    self.sweep_budgets()
                 worked = self.run_once()
             except SQLAlchemyError as exc:
                 # Database unavailable: keep the process alive and retry.
@@ -75,6 +81,15 @@ class Worker:
             if not worked:
                 self.shutdown.wait(self.settings.worker_poll_seconds)
         logger.info("worker %s stopped", self.worker_id)
+
+    def sweep_budgets(self) -> int:
+        """Close expired budget reservations whose operation will not report
+        any more (released, or left for reconciliation if a charge may exist)."""
+        with self.engine.begin() as conn:
+            closed = budgets.expire_stale(conn)
+        if closed:
+            logger.info("closed %s expired budget reservation(s)", closed)
+        return closed
 
     def run_once(self) -> bool:
         """Claim and process at most one job. Returns False if none was due."""

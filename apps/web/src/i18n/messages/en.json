@@ -11,7 +11,8 @@
     "organization": "Organization",
     "language": "Language",
     "signOut": "Sign out",
-    "signedInAs": "Signed in as {name}"
+    "signedInAs": "Signed in as {name}",
+    "budgets": "Budgets"
   },
   "languages": {
     "en": "English",
@@ -60,7 +61,14 @@
     "target_value": "Target",
     "starts_on": "Start date",
     "due_on": "Deadline",
-    "status": "Status"
+    "status": "Status",
+    "category": "Category",
+    "provider": "Provider",
+    "period_month": "Month (YYYY-MM)",
+    "limit_amount": "Limit",
+    "actual_amount": "Actual charge",
+    "note": "Note",
+    "resolution": "Resolution"
   },
   "brands": {
     "title": "Brands",
@@ -165,7 +173,14 @@
     "job.lease_expired": "Worker stopped responding",
     "goal.created": "Goal created",
     "goal.updated": "Goal updated",
-    "goal.archived": "Goal archived"
+    "goal.archived": "Goal archived",
+    "budget.created": "Budget created",
+    "budget.updated": "Budget changed",
+    "budget.reservation_reserved": "Budget reserved",
+    "budget.reservation_dispatched": "Metered request sent",
+    "budget.reservation_settled": "Actual charge recorded",
+    "budget.reservation_released": "Reservation released",
+    "budget.reservation_reconciliation_required": "Charge unknown, needs reconciliation"
   },
   "usage": {
     "outcome": "Outcome",
@@ -225,7 +240,11 @@
     "invalid_result": "The job produced an invalid result.",
     "unexpected_schema_version": "The job produced a result in an unexpected format.",
     "goal_not_found": "Goal not found.",
-    "goal_archived": "This goal is archived and cannot be changed."
+    "goal_archived": "This goal is archived and cannot be changed.",
+    "budget_not_found": "Budget not found.",
+    "budget_exists": "A budget for this category, provider and month already exists.",
+    "reservation_not_found": "Reservation not found.",
+    "reservation_not_awaiting_reconciliation": "This reservation is not waiting for reconciliation."
   },
   "validation": {
     "generic": "{field}: value is not valid.",
@@ -255,7 +274,9 @@
     "decimal_max_digits": "{field}: the number is too large.",
     "date_from_datetime_parsing": "{field}: enter a valid date.",
     "date_parsing": "{field}: enter a valid date.",
-    "literal_error": "{field}: choose one of the listed options."
+    "literal_error": "{field}: choose one of the listed options.",
+    "value_error": "{field}: the values do not fit together.",
+    "date_from_datetime_inexact": "{field}: enter a valid date."
   },
   "goals": {
     "title": "Goals",
@@ -325,5 +346,59 @@
     "achieved": "Achieved",
     "missed": "Missed",
     "archived": "Archived"
+  },
+  "budgets": {
+    "title": "Budgets",
+    "help": "Internal spending limits for services that charge per use. This is cost control for the agency, not customer billing. Work covered by a fixed subscription or done on this computer is not counted here.",
+    "empty": "No budgets yet.",
+    "scope": "Budget",
+    "period": "Month",
+    "limit": "Limit",
+    "actual": "Actual charges",
+    "reserved": "Reserved (estimates)",
+    "unresolved": "Unknown charge (estimates)",
+    "available": "Available",
+    "closed": "(closed)",
+    "needsReview": "({count} to review)",
+    "overLimit": "Over the limit",
+    "legend": "Actual charges are amounts reported by the provider. Reserved and unknown amounts are estimates that hold part of the limit; they are not charges and are never added to the actual charges as money spent. Available = limit − actual charges − reserved − unknown.",
+    "reservationsFor": "Reservations: {name}",
+    "noReservations": "No reservations for this budget.",
+    "estimate": "Estimate",
+    "actualCharge": "Actual charge",
+    "noActual_reserved": "Not finished yet",
+    "noActual_released": "Nothing was charged",
+    "noActual_reconciliation_required": "Unknown — needs review",
+    "noActual_settled": "—",
+    "new": "New budget",
+    "create": "Create budget",
+    "providerHelp": "Optional. Leave empty for any provider in the category."
+  },
+  "budgetCategories": {
+    "ai_inference": "AI usage (metered)",
+    "research": "Research and data collection",
+    "media_processing": "Media processing",
+    "other": "Other"
+  },
+  "reservationStatus": {
+    "reserved": "Reserved",
+    "settled": "Charged",
+    "released": "Released",
+    "reconciliation_required": "Needs reconciliation"
+  },
+  "reservationReasons": {
+    "job_cancelled_before_dispatch": "job cancelled before anything was sent",
+    "job_cancelled_charge_unresolved": "job cancelled after the request was sent",
+    "job_failed_before_dispatch": "job failed before anything was sent",
+    "job_failed_charge_unresolved": "job failed after the request was sent",
+    "job_dead_letter_before_dispatch": "job stopped before anything was sent",
+    "job_dead_letter_charge_unresolved": "job stopped after the request was sent",
+    "job_succeeded_before_dispatch": "job finished without using it",
+    "job_succeeded_charge_unresolved": "job finished without reporting the charge",
+    "expired_before_dispatch": "expired before anything was sent",
+    "expired_charge_unresolved": "expired after the request was sent",
+    "outcome_unknown_after_dispatch": "no answer after the request was sent",
+    "provider_cannot_confirm_earlier_attempt": "the provider could not confirm an earlier attempt",
+    "confirmed_no_charge": "a person confirmed nothing was charged"
   }
 }

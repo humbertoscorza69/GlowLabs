@@ -65,6 +65,34 @@ export interface Goal {
   version: number;
 }
 
+export interface Budget {
+  id: string;
+  category: string;
+  provider: string | null;
+  period_month: string;
+  currency: string;
+  status: string;
+  version: number;
+  limit_amount: string;
+  actual_settled: string;
+  reserved_estimate: string;
+  unresolved_estimate: string;
+  available: string;
+  over_limit: boolean;
+  unresolved_count: number;
+}
+
+export interface BudgetReservation {
+  id: string;
+  status: string;
+  currency: string;
+  amount_reserved: string;
+  actual_amount: string | null;
+  description: string | null;
+  resolution_reason: string | null;
+  created_at: string;
+}
+
 export type JobStatus =
   | "queued"
   | "running"

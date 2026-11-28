@@ -11,7 +11,8 @@
     "organization": "Organización",
     "language": "Idioma",
     "signOut": "Cerrar sesión",
-    "signedInAs": "Sesión iniciada como {name}"
+    "signedInAs": "Sesión iniciada como {name}",
+    "budgets": "Presupuestos"
   },
   "languages": {
     "en": "English",
@@ -60,7 +61,14 @@
     "target_value": "Meta",
     "starts_on": "Fecha de inicio",
     "due_on": "Fecha límite",
-    "status": "Estado"
+    "status": "Estado",
+    "category": "Categoría",
+    "provider": "Proveedor",
+    "period_month": "Mes (AAAA-MM)",
+    "limit_amount": "Límite",
+    "actual_amount": "Cargo real",
+    "note": "Nota",
+    "resolution": "Resolución"
   },
   "brands": {
     "title": "Marcas",
@@ -165,7 +173,14 @@
     "job.lease_expired": "El worker dejó de responder",
     "goal.created": "Objetivo creado",
     "goal.updated": "Objetivo modificado",
-    "goal.archived": "Objetivo archivado"
+    "goal.archived": "Objetivo archivado",
+    "budget.created": "Presupuesto creado",
+    "budget.updated": "Presupuesto modificado",
+    "budget.reservation_reserved": "Presupuesto reservado",
+    "budget.reservation_dispatched": "Petición de pago por uso enviada",
+    "budget.reservation_settled": "Cargo real registrado",
+    "budget.reservation_released": "Reserva liberada",
+    "budget.reservation_reconciliation_required": "Cargo desconocido, pendiente de conciliar"
   },
   "usage": {
     "outcome": "Resultado",
@@ -225,7 +240,11 @@
     "invalid_result": "La tarea produjo un resultado no válido.",
     "unexpected_schema_version": "La tarea produjo un resultado con un formato inesperado.",
     "goal_not_found": "No se encontró el objetivo.",
-    "goal_archived": "Este objetivo está archivado y no se puede modificar."
+    "goal_archived": "Este objetivo está archivado y no se puede modificar.",
+    "budget_not_found": "No se encontró el presupuesto.",
+    "budget_exists": "Ya existe un presupuesto para esta categoría, proveedor y mes.",
+    "reservation_not_found": "No se encontró la reserva.",
+    "reservation_not_awaiting_reconciliation": "Esta reserva no está pendiente de conciliar."
   },
   "validation": {
     "generic": "{field}: el valor no es válido.",
@@ -255,7 +274,9 @@
     "decimal_max_digits": "{field}: el número es demasiado grande.",
     "date_from_datetime_parsing": "{field}: introduce una fecha válida.",
     "date_parsing": "{field}: introduce una fecha válida.",
-    "literal_error": "{field}: elige una de las opciones de la lista."
+    "literal_error": "{field}: elige una de las opciones de la lista.",
+    "value_error": "{field}: los valores no encajan entre sí.",
+    "date_from_datetime_inexact": "{field}: introduce una fecha válida."
   },
   "goals": {
     "title": "Objetivos",
@@ -325,5 +346,59 @@
     "achieved": "Conseguido",
     "missed": "No conseguido",
     "archived": "Archivado"
+  },
+  "budgets": {
+    "title": "Presupuestos",
+    "help": "Límites internos de gasto para servicios que cobran por uso. Es control de costes de la agencia, no facturación a clientes. El trabajo cubierto por una suscripción fija o hecho en este ordenador no se cuenta aquí.",
+    "empty": "Todavía no hay presupuestos.",
+    "scope": "Presupuesto",
+    "period": "Mes",
+    "limit": "Límite",
+    "actual": "Cargos reales",
+    "reserved": "Reservado (estimaciones)",
+    "unresolved": "Cargo desconocido (estimaciones)",
+    "available": "Disponible",
+    "closed": "(cerrado)",
+    "needsReview": "({count} por revisar)",
+    "overLimit": "Por encima del límite",
+    "legend": "Los cargos reales son importes comunicados por el proveedor. Lo reservado y lo desconocido son estimaciones que retienen parte del límite; no son cargos y nunca se suman a los cargos reales como dinero gastado. Disponible = límite − cargos reales − reservado − desconocido.",
+    "reservationsFor": "Reservas: {name}",
+    "noReservations": "Este presupuesto no tiene reservas.",
+    "estimate": "Estimación",
+    "actualCharge": "Cargo real",
+    "noActual_reserved": "Aún sin terminar",
+    "noActual_released": "No se cobró nada",
+    "noActual_reconciliation_required": "Desconocido: hay que revisarlo",
+    "noActual_settled": "—",
+    "new": "Nuevo presupuesto",
+    "create": "Crear presupuesto",
+    "providerHelp": "Opcional. Déjalo vacío para cualquier proveedor de la categoría."
+  },
+  "budgetCategories": {
+    "ai_inference": "Uso de IA (de pago por uso)",
+    "research": "Investigación y recogida de datos",
+    "media_processing": "Procesamiento de medios",
+    "other": "Otros"
+  },
+  "reservationStatus": {
+    "reserved": "Reservado",
+    "settled": "Cobrado",
+    "released": "Liberado",
+    "reconciliation_required": "Pendiente de conciliar"
+  },
+  "reservationReasons": {
+    "job_cancelled_before_dispatch": "tarea cancelada antes de enviar nada",
+    "job_cancelled_charge_unresolved": "tarea cancelada después de enviar la petición",
+    "job_failed_before_dispatch": "la tarea falló antes de enviar nada",
+    "job_failed_charge_unresolved": "la tarea falló después de enviar la petición",
+    "job_dead_letter_before_dispatch": "tarea detenida antes de enviar nada",
+    "job_dead_letter_charge_unresolved": "tarea detenida después de enviar la petición",
+    "job_succeeded_before_dispatch": "la tarea terminó sin usarlo",
+    "job_succeeded_charge_unresolved": "la tarea terminó sin comunicar el cargo",
+    "expired_before_dispatch": "caducó antes de enviar nada",
+    "expired_charge_unresolved": "caducó después de enviar la petición",
+    "outcome_unknown_after_dispatch": "sin respuesta después de enviar la petición",
+    "provider_cannot_confirm_earlier_attempt": "el proveedor no pudo confirmar un intento anterior",
+    "confirmed_no_charge": "una persona confirmó que no se cobró nada"
   }
 }
