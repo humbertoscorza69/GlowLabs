@@ -1,5 +1,30 @@
 # Backlog ejecutable
 
+## FND-R2b correction — 2026-11-30 (Claude Code): FIXED, awaiting Codex review
+
+Evidence: [docs/sessions/2026-11-30-03.md](docs/sessions/2026-11-30-03.md).
+"FIXED" = corrected and tested by the implementer on Windows; **not**
+independently accepted. FND-R1, FND-R3 and FND-R2a are accepted by Codex.
+VS-01 is not complete.
+
+| ID | Parent | Status | Correction |
+| --- | --- | --- | --- |
+| FND-R2b | FND-R2 / F1-05 | FIXED, review pending | Downgrade of `0008` locks the table and refuses atomically while any version 2 reservation exists (any state); with compatible data it restores the validated `0007` check; explicit `--downgrade` in the migration runner; rollback procedure documented (ADR-021) |
+
+Suites after the correction, portable PostgreSQL and Docker Compose alike:
+backend 309 passed, web typecheck + 14 unit tests; the adapted downgrade
+probe and all earlier probes pass. Browser suites not rerun (migration-only
+change). Application databases untouched, still at `0007`.
+
+## Codex review — 2026-11-30 fingerprint v2 (historical)
+
+FND-R2a accepted at `903872d`; exact Decimal and previous review probes pass.
+**FND-R2b — P2 at review**, parent F1-05: make downgrade from 0008 safe in the
+presence of v2 reservations (atomic refusal or tested lifecycle compatibility).
+One migration owner; acceptance criteria and reproduction in
+[the v2 review](docs/reviews/2026-11-30-fingerprint-v2.md).
+This supersedes earlier FND-R2a review-pending status; VS-01 stays incomplete.
+
 ## FND-R2a correction — 2026-11-30 (Claude Code): FIXED, awaiting Codex review
 
 Evidence: [docs/sessions/2026-11-30-02.md](docs/sessions/2026-11-30-02.md).

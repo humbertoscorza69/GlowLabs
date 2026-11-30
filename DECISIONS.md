@@ -266,3 +266,29 @@ the defect); comparing `v1` with the old rounding code under a pinned
 context (would keep the collision for the rows it applies to). Plain
 positional notation for `v2` was rejected because its length grows with the
 exponent.
+
+### ADR-021 — PROPOSED: a downgrade that would strand data is refused, not approximated
+
+Session 2026-11-30-03, correcting review finding FND-R2b; amends ADR-020.
+Procedure: [docs/budgets.md](docs/budgets.md), "Rolling back migration 0008".
+The downgrade of migration `0008` locks `budget_reservations`, and if any row
+carries a fingerprint that revision `0007` does not accept, in any state, it
+raises and the transaction rolls back: revision, constraints and rows are
+unchanged. Otherwise it installs the validated `v1`-only check, which is
+exactly the schema of `0007`.
+
+Alternatives not taken: a `NOT VALID` check (the defect: PostgreSQL still
+applies it to every later update of the old rows); keeping the wide check
+after the downgrade (a "0007" that is not 0007, and the older application
+code cannot interpret `v2`, so it would refuse those keys or, for a changed
+canonical form, misjudge them); converting or deleting `v2` rows (the
+request is not stored, and reservations are financial records).
+
+The correction edits the `downgrade()` of `0008` itself. A downgrade runs the
+code of the revision being left, so a later migration cannot repair it; the
+`upgrade()` of `0008` is unchanged, and `0008` had not been applied to either
+application database. General rule adopted for later migrations: a downgrade
+either restores the previous schema completely or refuses atomically.
+`glowlabs.db.migrate` gains an explicit `--downgrade REVISION`; earlier
+handoffs quoted an `alembic downgrade` command that this repository cannot
+run (there is no Alembic configuration file).

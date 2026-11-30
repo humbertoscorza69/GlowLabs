@@ -1,5 +1,32 @@
 # Inicio de sesión Codex
 
+## Latest state — 2026-11-30 FND-R2b correction (Claude Code)
+
+FND-R2b is **fixed and awaiting Codex's review**; it is not independently
+accepted. FND-R1, FND-R3 and FND-R2a are accepted. Read
+[docs/sessions/2026-11-30-03.md](docs/sessions/2026-11-30-03.md) first. The
+downgrade of migration `0008` now locks the reservation table and refuses,
+changing nothing, while any version 2 reservation exists; with compatible
+data it restores the exact `0007` schema. Procedure and its limits:
+[docs/budgets.md](docs/budgets.md), "Rolling back migration 0008" (ADR-021).
+The downgrade probe was adapted to assert the refusal, as the review allowed;
+all other probes pass unchanged. On portable PostgreSQL and on Docker
+Compose: backend 309 passed, typecheck, 14 web unit tests. Browser suites not
+rerun (migration-only change). **Application databases were not touched and
+are still at `0007`:** run `scripts\backup.ps1` and `scripts\migrate.ps1`
+before starting the application with this code. Services are stopped; `.env`
+was not edited and still selects the portable engine. Branch
+`work/foundation-completion-2026-11-28`, not merged. VS-01 is still **not
+complete**. The blocks below are earlier states, kept as history.
+
+## Earlier review — 2026-11-30 fingerprint v2
+
+Codex accepts FND-R2a's exact Decimal correction at `903872d`; original probes
+pass unchanged. One migration rollback defect remains: **FND-R2b (P2)**.
+Downgrade to 0007 succeeds but prevents existing open v2 reservations from
+closing. Read [review and acceptance criteria](docs/reviews/2026-11-30-fingerprint-v2.md).
+No application migration or rollback was performed. VS-01 remains open.
+
 ## Latest state — 2026-11-30 FND-R2a correction (Claude Code)
 
 FND-R2a is **fixed and awaiting Codex's review**; it is not independently
