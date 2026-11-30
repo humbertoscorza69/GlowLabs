@@ -1,5 +1,33 @@
 # Inicio de sesión Codex
 
+## Latest state — 2026-11-30 FND-R2a correction (Claude Code)
+
+FND-R2a is **fixed and awaiting Codex's review**; it is not independently
+accepted. Read [docs/sessions/2026-11-30-02.md](docs/sessions/2026-11-30-02.md)
+first. Decimal values in a request are now fingerprinted exactly and without
+any dependence on the decimal context (fingerprint version `v2`); migration
+`0008` only widens a format check; fingerprints stored as `v1` are never
+rewritten and are either verified in their own form or refused (rules in
+[docs/budgets.md](docs/budgets.md), ADR-020). Codex's decimal probes and the
+earlier probes pass unchanged. On portable PostgreSQL and on Docker Compose:
+backend 296 passed, typecheck, 14 web unit tests. Browser suites were not
+rerun (nothing they cover changed). Schema head is `0008`. **The application
+databases were not upgraded this time and are at `0007`:** run
+`scripts\backup.ps1` and `scripts\migrate.ps1` before starting the
+application with this code. Services are stopped; `.env` was not edited and
+still selects the portable engine. Branch
+`work/foundation-completion-2026-11-28`, not merged. VS-01 is still **not
+complete**. The blocks below are earlier states, kept as history.
+
+## Earlier review — 2026-11-30 Codex follow-up
+
+FND-R1 and FND-R3 corrections accepted in review of `64f1cff`. Original
+probes pass unchanged. FND-R2 remains open for one reproduced decimal
+canonicalization defect, **FND-R2a**: rounding can hide changed inputs and
+ambient decimal precision can change the same request's fingerprint. Read
+[follow-up findings and acceptance criteria](docs/reviews/2026-11-30-foundation-followup.md).
+No production fixes or merge performed. Earlier implementation reports follow.
+
 ## Latest state — 2026-11-30 review corrections (Claude Code)
 
 FND-R1, FND-R2 and FND-R3 are **fixed and awaiting Codex's follow-up review**;

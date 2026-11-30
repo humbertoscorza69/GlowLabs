@@ -242,3 +242,27 @@ Consequences: a new upload endpoint must end in `/assets` or be added to
 failure. The API itself still has no general limit for JSON bodies: it is
 bound to loopback and reached only through this proxy. Add one in the API if
 that ever changes.
+
+### ADR-020 — PROPOSED: request fingerprint version 2 (exact decimals) and the policy for stored version 1
+
+Session 2026-11-30-02, correcting review finding FND-R2a; amends ADR-018.
+Rules: [docs/budgets.md](docs/budgets.md), "Fingerprint versions". Version 1
+canonicalized `Decimal` values with `Decimal.normalize()`, which rounds to the
+active decimal context. Version 2 builds the text from the value's sign,
+digits and exponent, without arithmetic, as coefficient and exponent
+(`15e-1`). All new reservations are written as `v2`; migration `0008` only
+widens the format check.
+
+Stored `v1` fingerprints are not rewritten and not reinterpreted. A `v1`
+reservation is verified with the unchanged `v1` form when the incoming
+request holds no `Decimal` (where `v1` was exact); otherwise the key is
+refused (`operation_key_fingerprint_unverifiable`) and the reservation closes
+by the existing rules.
+
+Alternatives not taken: recomputing stored fingerprints (impossible: the
+request is not stored, by design); refusing every `v1` reservation (safe and
+simpler, but would break retries of operations that were never affected by
+the defect); comparing `v1` with the old rounding code under a pinned
+context (would keep the collision for the rows it applies to). Plain
+positional notation for `v2` was rejected because its length grows with the
+exponent.

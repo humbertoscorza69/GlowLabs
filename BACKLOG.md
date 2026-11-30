@@ -1,5 +1,33 @@
 # Backlog ejecutable
 
+## FND-R2a correction — 2026-11-30 (Claude Code): FIXED, awaiting Codex review
+
+Evidence: [docs/sessions/2026-11-30-02.md](docs/sessions/2026-11-30-02.md).
+"FIXED" = corrected and tested by the implementer on Windows; **not**
+independently accepted. FND-R1 and FND-R3 were accepted by Codex. VS-01 is not
+complete.
+
+| ID | Parent | Status | Correction |
+| --- | --- | --- | --- |
+| FND-R2a | FND-R2 / F1-05 | FIXED, review pending | Decimal values canonicalized from sign, digits and exponent (no arithmetic, no decimal context); fingerprint version `v2`; migration `0008` widens the format check only; stored `v1` fingerprints verified in their own form when the request holds no Decimal, refused otherwise (ADR-020) |
+
+Suites after the correction, portable PostgreSQL and Docker Compose alike:
+backend 296 passed, web typecheck + 14 unit tests; all Codex probes pass
+unchanged. Browser suites not rerun (no browser, API-contract or proxy
+change). Schema head `0008`; the application databases are still at `0007`
+and need `scripts\backup.ps1` then `scripts\migrate.ps1` before the
+application is started with this code.
+
+## Codex follow-up — 2026-11-30 (historical)
+
+Review of `64f1cff`: FND-R1 and FND-R3 accepted within correction scope;
+FND-R2 requires **FND-R2a (P2 at review)**, exact context-independent Decimal
+fingerprinting with a documented persisted-version compatibility policy.
+Dependency: budget fingerprint contract (one implementation owner).
+Acceptance criteria and reproducible probes:
+[follow-up review](docs/reviews/2026-11-30-foundation-followup.md).
+VS-01 remains incomplete. This block supersedes earlier review-pending states.
+
 ## Review corrections — 2026-11-30 (Claude Code): FIXED, awaiting Codex review
 
 Evidence: [docs/sessions/2026-11-30-01.md](docs/sessions/2026-11-30-01.md).
