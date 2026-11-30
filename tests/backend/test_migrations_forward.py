@@ -5,6 +5,7 @@ import hashlib
 from datetime import date
 from decimal import Decimal
 
+import psycopg
 import pytest
 from alembic import command
 from sqlalchemy import create_engine, text
@@ -161,6 +162,27 @@ def test_upgrade_from_0006_keeps_reservations_and_marks_them_legacy(settings):
         assert provider.executed == [] and provider.lookups == []
         assert _reservations(engine) == before
 
+        # Open legacy reservations are closed by the existing sweep: released
+        # if never dispatched, held for reconciliation if a charge may exist.
+        with engine.begin() as conn:
+            assert conn.execute(text("SELECT budget_expire_stale_reservations()")).scalar() == 4
+            closed = conn.execute(text(
+                "SELECT DISTINCT operation_key, status FROM budget_reservations"
+                " WHERE operation_key IN ('shared-key-0001', 'dispatched-0001') ORDER BY 1")).all()
+        assert [tuple(c) for c in closed] == [
+            ("dispatched-0001", "reconciliation_required"), ("shared-key-0001", "released")]
+
+        # Legacy rows have no fingerprint, so they do not stop a downgrade:
+        # down to 0006 and up again, rows stay and all of them are legacy.
+        command.downgrade(alembic_config(settings, LEGACY_DB), "0006")
+        with engine.connect() as conn:
+            assert conn.execute(text("SELECT count(*) FROM budget_reservations")).scalar() == 10
+        upgrade(settings, LEGACY_DB, "head")
+        with engine.connect() as conn:
+            assert conn.execute(text(
+                "SELECT count(*) FROM budget_reservations WHERE provider_identity_scheme"
+                " = 'legacy_operation_key' AND request_fingerprint IS NULL")).scalar() == 10
+
         # New operations get the reservation-scoped identity, per tenant.
         for org in orgs:
             run(org, "after-upgrade-0001", provider)
@@ -172,25 +194,12 @@ def test_upgrade_from_0006_keeps_reservations_and_marks_them_legacy(settings):
         assert [tuple(f)[:2] for f in fresh] == [("reservation_v1", True)] * 2
         assert sorted(provider.executed) == sorted(f[2] for f in fresh)
 
-        # Open legacy reservations are closed by the existing sweep: released
-        # if never dispatched, held for reconciliation if a charge may exist.
-        with engine.begin() as conn:
-            assert conn.execute(text("SELECT budget_expire_stale_reservations()")).scalar() == 4
-            closed = conn.execute(text(
-                "SELECT DISTINCT operation_key, status FROM budget_reservations"
-                " WHERE operation_key IN ('shared-key-0001', 'dispatched-0001') ORDER BY 1")).all()
-        assert [tuple(c) for c in closed] == [
-            ("dispatched-0001", "reconciliation_required"), ("shared-key-0001", "released")]
-
-        # Downgrade and upgrade again: rows stay, and all of them are legacy.
-        command.downgrade(alembic_config(settings, LEGACY_DB), "0006")
+        # With those version 2 reservations the same downgrade is refused whole.
+        with pytest.raises(psycopg.errors.ObjectNotInPrerequisiteState):
+            command.downgrade(alembic_config(settings, LEGACY_DB), "0006")
         with engine.connect() as conn:
+            assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == HEAD
             assert conn.execute(text("SELECT count(*) FROM budget_reservations")).scalar() == 12
-        upgrade(settings, LEGACY_DB, "head")
-        with engine.connect() as conn:
-            assert conn.execute(text(
-                "SELECT count(*) FROM budget_reservations WHERE provider_identity_scheme"
-                " = 'legacy_operation_key' AND request_fingerprint IS NULL")).scalar() == 12
     finally:
         worker.dispose()
         engine.dispose()
@@ -254,14 +263,14 @@ def test_upgrade_from_0007_keeps_v1_fingerprints_and_accepts_v2(settings):
             with pytest.raises(IntegrityError):
                 insert("bad-format-0001", bad)
 
-        # Back to 0007 with a v2 row present: rows stay, new rows are v1 only again.
-        command.downgrade(alembic_config(settings, V1_DB), "0007")
-        assert len(snapshot()) == 7
-        with pytest.raises(IntegrityError):
-            insert("v2-after-downgrade-1", v2)
-        insert("v1-after-downgrade-1", v1)
-        upgrade(settings, V1_DB, "head")
-        assert len(snapshot()) == 8
+        # Going back with a v2 row present is refused and changes nothing
+        # (FND-R2b; the full policy is in test_migration_0008_downgrade.py).
+        at_head = snapshot()
+        with pytest.raises(psycopg.errors.ObjectNotInPrerequisiteState):
+            command.downgrade(alembic_config(settings, V1_DB), "0007")
+        assert snapshot() == at_head and len(at_head) == 7
+        with engine.connect() as conn:
+            assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == HEAD
     finally:
         engine.dispose()
         admin = create_engine(settings.db_url("admin", "postgres"), isolation_level="AUTOCOMMIT")

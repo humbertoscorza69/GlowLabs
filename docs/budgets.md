@@ -1,7 +1,8 @@
 # Operational budgets and reservations — accounting semantics
 
 Status: implemented in migrations `0005`, `0007` and `0008` (F1-05; `0007`
-corrects review findings FND-R1 and FND-R2, `0008` FND-R2a), review pending. Written before
+corrects review findings FND-R1 and FND-R2, `0008` FND-R2a and, in its
+downgrade, FND-R2b), review pending. Written before
 the code; the code follows this document. This is internal cost control for the
 agency's own spending on metered services. It is **not** customer billing:
 there are no plans, credits, invoices or checkout.
@@ -215,6 +216,63 @@ When a key is reused whose reservation holds a `v1` fingerprint:
 A fingerprint of an unknown version is refused the same way. No `v1`
 reservation existed in either application database when this was written
 (both had no reservations at all).
+
+### Rolling back migration `0008`
+
+Revision `0007` cannot hold a `v2` fingerprint. Its format check is evaluated
+on every later update of a row, so at `0007` a `v2` reservation could never be
+released, settled or marked for reconciliation, and a job holding one could
+not finish. The downgrade from `0008` therefore has a precondition.
+
+**Before any `v2` reservation exists** (no reservations, or only `v1` and
+pre-`0007` ones): the downgrade works and leaves exactly the `0007` schema,
+with the `v1`-only check fully validated. No row is changed. Upgrading again
+later is safe.
+
+```powershell
+scripts\stop.ps1 -KeepDatabase
+scripts\backup.ps1
+services\backend\.venv\Scripts\python.exe -m glowlabs.db.migrate --downgrade 0007
+```
+
+Run the application code that matches revision `0007` afterwards.
+
+**Once any `v2` reservation exists, in any state**: the downgrade is refused
+with `downgrade to 0007 refused: N budget reservation(s) carry a version 2
+request fingerprint`. Nothing is changed: the whole downgrade is one
+transaction, so the revision stays `0008` and the constraint, every row,
+fingerprint, provider identity and ledger entry stay as they were, and
+reservations keep working. The same applies to a downgrade to any earlier
+revision, which has to pass through this step.
+
+- Closing or reconciling the reservations does **not** make the downgrade
+  possible: settled and released `v2` reservations are kept as records and
+  block it as well.
+- The migration never deletes a reservation, rewrites a fingerprint, changes
+  a provider identity, releases funds or resends an operation to make itself
+  possible, and nobody should do so by hand.
+- The table is locked while the precondition is checked and the constraint is
+  changed, so a reservation created at the same moment either is seen (and
+  the downgrade is refused) or is created against the `0007` schema
+  afterwards (and refused there). If the lock cannot be taken within ten
+  seconds the downgrade fails without changing anything: stop the application
+  and repeat.
+
+What to do instead: stay on `0008` and fix forward. Version `2` is the correct
+form; the only reason to go back would be a fault in the newer application
+code, and that is repaired in code, not by removing the schema it needs.
+
+**Restoring a backup is a different operation, with data loss.**
+`scripts\restore.ps1` restores a dump taken before the upgrade into a *new*
+database; nothing does this automatically. Everything written after that
+backup is absent from the restored database: jobs, results, audit and usage
+records, goals, files' rows, budgets, and every reservation and ledger entry —
+including reservations whose operations were already sent to a provider and
+may have been charged. Those charges would no longer be tracked anywhere, the
+budgets would show capacity that is not really free, and a repeated operation
+would get a new provider identity and could be charged twice. Use it only for
+disaster recovery, after the owner has decided so, and reconcile provider
+charges for the lost period by hand.
 
 ## Provisional business policies (owner decision pending)
 
