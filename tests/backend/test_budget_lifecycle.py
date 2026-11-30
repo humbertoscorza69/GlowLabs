@@ -50,7 +50,7 @@ def _only_reservation(owner_engine) -> dict:
 
 def test_operation_reserves_dispatches_and_settles_once(run, budget, owner_engine):
     provider = FakeProvider()
-    provider.script["operation-0001"] = Charged(D("2.75"), payload={"items": 3})
+    provider.next = Charged(D("2.75"), payload={"items": 3})
     outcome = run(provider, "operation-0001")
     assert outcome.payload == {"items": 3} and not outcome.replayed
     assert outcome.reservation["status"] == "settled"
@@ -60,7 +60,7 @@ def test_operation_reserves_dispatches_and_settles_once(run, budget, owner_engin
     # charge, no second ledger entry, the provider is not called again.
     for _ in range(3):
         assert run(provider, "operation-0001").replayed
-    assert provider.executed == ["operation-0001"]
+    assert provider.executed == [_only_reservation(owner_engine)["provider_operation_id"]]
     assert _state(owner_engine, budget) == (D("2.75"), D(0), D(0), D("7.25"))
     assert ledger(owner_engine, outcome.reservation["id"]) == [
         ("reserved", "estimate", D(4), None),
@@ -78,7 +78,7 @@ def test_budget_is_checked_before_anything_is_sent(run, budget, owner_engine):
 
 def test_provider_refusal_releases_the_reservation(run, budget, owner_engine):
     provider = FakeProvider()
-    provider.script["operation-0001"] = NotCharged("provider_rejected_request")
+    provider.next = NotCharged("provider_rejected_request")
     with pytest.raises(OperationNotCharged):
         run(provider, "operation-0001")
     res = _only_reservation(owner_engine)
@@ -87,12 +87,12 @@ def test_provider_refusal_releases_the_reservation(run, budget, owner_engine):
     assert _state(owner_engine, budget) == (D(0), D(0), D(0), D(10))
     with pytest.raises(OperationNotCharged):  # asked again: still nothing charged, nothing resent
         run(provider, "operation-0001")
-    assert provider.executed == ["operation-0001"]
+    assert provider.executed == [_only_reservation(owner_engine)["provider_operation_id"]]
 
 
 def test_lost_response_requires_reconciliation_and_is_not_resent(run, budget, alice, ids, owner_engine):
     provider = FakeProvider()
-    provider.script["operation-0001"] = ("charge_then_fail", "3")  # charged, then the reply was lost
+    provider.next = ("charge_then_fail", "3")  # charged, then the reply was lost
     with pytest.raises(OperationUnresolved):
         run(provider, "operation-0001")
     res = _only_reservation(owner_engine)
@@ -103,7 +103,7 @@ def test_lost_response_requires_reconciliation_and_is_not_resent(run, budget, al
     assert _state(owner_engine, budget) == (D(0), D(0), D(4), D(6))
     with pytest.raises(OperationUnresolved):
         run(provider, "operation-0001")
-    assert provider.executed == ["operation-0001"] and provider.lookups == []
+    assert provider.executed == [_only_reservation(owner_engine)["provider_operation_id"]] and provider.lookups == []
 
     resolved = alice.post(
         f"/api/v1/orgs/{ids['org_a']}/budget-reservations/{res['id']}/resolve",
@@ -119,7 +119,7 @@ def test_retry_before_dispatch_reuses_the_reservation(run, budget, ids, worker_e
     provider = FakeProvider()
     outcome = run(provider, "operation-0001")
     assert outcome.reservation["id"] == first["id"] and not outcome.replayed
-    assert provider.executed == ["operation-0001"] and provider.lookups == []
+    assert provider.executed == [_only_reservation(owner_engine)["provider_operation_id"]] and provider.lookups == []
     assert scalar(owner_engine, "SELECT count(*) FROM budget_reservations") == 1
     assert _state(owner_engine, budget) == (D(1), D(0), D(0), D(9))
 
@@ -140,7 +140,7 @@ def test_retry_after_dispatch_asks_the_provider_instead_of_resending(
     call(worker_engine, ids["org_a"], service.mark_dispatched, first["id"], ACTOR)
     provider = FakeProvider()
     if provider_state == "charged":
-        provider.charges["operation-0001"] = D("2.5")
+        provider.charges[first["provider_operation_id"]] = D("2.5")
     provider.can_look_up = provider_state != "cannot_tell"
 
     try:
@@ -148,7 +148,7 @@ def test_retry_after_dispatch_asks_the_provider_instead_of_resending(
     except (OperationNotCharged, OperationUnresolved):
         pass
     assert provider.executed == []  # never sent a second time
-    assert provider.lookups == ["operation-0001"]
+    assert provider.lookups == [first["provider_operation_id"]]
     assert reservation(owner_engine, first["id"])["status"] == expected_status
     assert _state(owner_engine, budget) == expected_state
     assert scalar(owner_engine, "SELECT count(*) FROM budget_reservations") == 1

@@ -19,6 +19,7 @@ from uuid import UUID
 
 from sqlalchemy import Connection, text
 
+from glowlabs.budgets.fingerprint import DEFAULT_OPERATION_TYPE, request_fingerprint
 from glowlabs.domain.snapshot import sha256_hex
 from glowlabs.jobs.queue import audit
 
@@ -52,6 +53,15 @@ class CurrencyMismatch(BudgetError):
 
 class OperationKeyConflict(BudgetError):
     code = "operation_key_reused"
+
+
+class LegacyReservation(OperationKeyConflict):
+    """The key belongs to a reservation made before requests were bound to
+    their key (migration 0007). Its request cannot be verified, so it is never
+    executed, looked up or replayed; it is closed by the job-end trigger, the
+    expiry sweep or manual reconciliation."""
+
+    code = "operation_key_predates_request_binding"
 
 
 class ReservationNotFound(BudgetError):
@@ -206,11 +216,24 @@ def reserve(
     job_id: UUID | None = None,
     description: str | None = None,
     ttl_seconds: int = DEFAULT_TTL_SECONDS,
+    request: Any = None,
+    operation_type: str = DEFAULT_OPERATION_TYPE,
+    operation_version: int = 1,
 ) -> tuple[dict[str, Any], bool]:
     """Hold ``amount`` (an estimate) against the applicable budget. Returns
-    ``(reservation, created)``; the same ``operation_key`` returns the existing
-    reservation without reserving twice."""
+    ``(reservation, created)``; the same ``operation_key`` with the same
+    semantic request returns the existing reservation without reserving twice.
+    The same key with any other request, operation type or version, or
+    financial terms raises ``OperationKeyConflict``. ``request`` must follow
+    the contract of ``glowlabs.budgets.fingerprint``; only its fingerprint is
+    stored."""
     amount = money(amount)
+    fingerprint = request_fingerprint(
+        org_id=org_id, operation_key=operation_key, operation_type=operation_type,
+        operation_version=operation_version, category=category, provider=provider,
+        amount=amount, currency=currency, job_id=job_id, request=request,
+    )
+    # Financial terms only; kept as written by migration 0005.
     request_hash = sha256_hex(
         {"category": category, "provider": provider, "amount": str(amount),
          "currency": currency, "job": str(job_id) if job_id else None}
@@ -221,9 +244,13 @@ def reserve(
             text("SELECT * FROM budget_reservations WHERE operation_key = :key"),
             {"key": operation_key},
         ).mappings().first()
-        if row is not None and row["request_hash"] != request_hash:
+        if row is None:
+            return None
+        if row["request_fingerprint"] is None:
+            raise LegacyReservation()
+        if row["request_fingerprint"] != fingerprint or row["request_hash"] != request_hash:
             raise OperationKeyConflict()
-        return dict(row) if row is not None else None
+        return dict(row)
 
     # A retry finds its reservation whatever has happened to the budget since.
     found = existing()
@@ -246,13 +273,14 @@ def reserve(
     row = conn.execute(
         text(
             "INSERT INTO budget_reservations (organization_id, budget_id, job_id, operation_key,"
-            " request_hash, description, amount_reserved, currency, expires_at, created_by, actor_label)"
-            " VALUES (:org, :budget, :job, :key, :hash, :description, :amount, :currency,"
+            " request_hash, request_fingerprint, description, amount_reserved, currency, expires_at,"
+            " created_by, actor_label)"
+            " VALUES (:org, :budget, :job, :key, :hash, :fingerprint, :description, :amount, :currency,"
             " clock_timestamp() + make_interval(secs => :ttl), :uid, :label) RETURNING *"
         ),
         {
             "org": org_id, "budget": budget["id"], "job": job_id, "key": operation_key,
-            "hash": request_hash, "description": description, "amount": amount,
+            "hash": request_hash, "fingerprint": fingerprint, "description": description, "amount": amount,
             "currency": currency, "ttl": ttl_seconds, "uid": actor.user_id, "label": actor.label,
         },
     ).mappings().one()

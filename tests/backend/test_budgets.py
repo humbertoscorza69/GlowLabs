@@ -208,8 +208,9 @@ def test_final_reservations_and_the_ledger_cannot_be_rewritten(ids, app_engine, 
     with pytest.raises(IntegrityError), owner_engine.begin() as conn:  # unknown is never a zero
         conn.execute(text(
             "INSERT INTO budget_reservations (organization_id, budget_id, operation_key, request_hash,"
-            " amount_reserved, currency, status, expires_at, actor_label)"
-            " SELECT organization_id, id, 'operation-forged', 'h', 1, 'USD', 'settled', now(), 'x' FROM budgets"))
+            " request_fingerprint, amount_reserved, currency, status, expires_at, actor_label)"
+            " SELECT organization_id, id, 'operation-forged', 'h', 'v1:' || repeat('0', 64), 1, 'USD', 'settled', now(), 'x'"
+            " FROM budgets"))
 
 
 def test_budgets_and_ledger_are_isolated_per_tenant(alice, bob, ids, app_engine, owner_engine):
@@ -231,8 +232,8 @@ def test_budgets_and_ledger_are_isolated_per_tenant(alice, bob, ids, app_engine,
     with pytest.raises(IntegrityError), owner_engine.begin() as conn:  # cross-tenant reference
         conn.execute(text(
             "INSERT INTO budget_reservations (organization_id, budget_id, operation_key, request_hash,"
-            " amount_reserved, currency, expires_at, actor_label)"
-            " VALUES (:o, :b, 'operation-cross', 'h', 1, 'USD', now(), 'x')"),
+            " request_fingerprint, amount_reserved, currency, expires_at, actor_label)"
+            " VALUES (:o, :b, 'operation-cross', 'h', 'v1:' || repeat('0', 64), 1, 'USD', now(), 'x')"),
             {"o": ids["org_a"], "b": budget_b})
 
     a, b = ids["org_a"], ids["org_b"]

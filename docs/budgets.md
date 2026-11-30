@@ -1,6 +1,7 @@
 # Operational budgets and reservations — accounting semantics
 
-Status: implemented in migration `0005` (F1-05), review pending. Written before
+Status: implemented in migrations `0005` and `0007` (F1-05; `0007` corrects
+review findings FND-R1 and FND-R2), review pending. Written before
 the code; the code follows this document. This is internal cost control for the
 agency's own spending on metered services. It is **not** customer billing:
 there are no plans, credits, invoices or checkout.
@@ -83,9 +84,12 @@ recovery safe:
    requests are serialized and a request that would exceed `available` is
    rejected. Nothing is dispatched without a reservation.
 2. **Idempotency.** Each operation has an `operation_key`, unique per
-   organization. Reserving again with the same key returns the existing
-   reservation (a different amount or budget with the same key is a conflict).
-   A retried job attempt therefore reuses its reservation instead of adding one.
+   organization, bound to its request (see "Operation identity"). Reserving
+   again with the same key and the same request returns the existing
+   reservation. The same key with a different request, operation type or
+   version, amount, currency, category, provider or job is a conflict: nothing
+   is reserved, sent, looked up or replayed. A retried job attempt therefore
+   reuses its reservation instead of adding one.
 3. **Settle or release exactly once.** Repeating the same settlement or release
    changes nothing and writes nothing. Settling with a different amount is a
    conflict. Every transition writes one ledger entry; the ledger has a unique
@@ -100,9 +104,9 @@ recovery safe:
 6. **Worker death.** An expired lease does not touch reservations. If the job
    is retried, the next attempt finds the reservation by its key. If the
    earlier attempt had already dispatched, the next attempt does not send the
-   request again blindly: it asks the provider about that operation key, and if
-   the provider cannot answer the reservation becomes
-   `reconciliation_required`.
+   request again blindly: it asks the provider about that reservation's
+   provider operation identity, and if the provider cannot answer the
+   reservation becomes `reconciliation_required`.
 7. **Expiry.** A reservation has an expiry time. An open reservation past it
    whose job is no longer running is closed by the same rule as in 5. The
    worker runs this sweep periodically.
@@ -114,6 +118,59 @@ recovery safe:
    keys, like every other tenant table.
 10. **Audit.** Every change is in the append-only budget ledger and in the
     audit log.
+
+## Operation identity
+
+Two different identities exist and are never mixed.
+
+| Identity | Chosen by | Scope | Sent to the provider |
+| --- | --- | --- | --- |
+| `operation_key` | the caller (for example a job step) | one organization | never |
+| `provider_operation_id` | the database | one reservation, unique in the whole installation | yes: the only identity used for execution and for lookup |
+
+**Provider operation identity.** When a reservation is inserted, a database
+trigger sets `provider_operation_id` to `glr1-<reservation UUID>` and the
+scheme to `reservation_v1`, whatever the caller supplied. It cannot be changed
+afterwards. Two organizations that use the same `operation_key` therefore
+have two reservations and two provider identities; a provider that caches
+results per idempotency key cannot hand one tenant's result to the other.
+Every retry and every lookup of one reservation uses the same identity,
+because it is read from the reservation row, not computed by the caller.
+
+**Request fingerprint.** `request_fingerprint` is `v1:` plus the SHA-256 of a
+canonical form of: the organization, the operation key, the operation type and
+version, category, provider, amount, currency, job, and the request inputs.
+Only this fingerprint is stored; the request is not. The supported input
+types and their equality rules are the contract in
+`glowlabs/budgets/fingerprint.py` (strings, integers, booleans, null,
+`Decimal`, UUID, dates, timezone-aware datetimes, bytes, lists and dicts with
+string keys; no floats, sets or arbitrary objects). A request outside the
+contract is refused before anything is reserved. The fingerprint is a plain
+hash, not a keyed one: it prevents correlation across tenants and keys, but
+someone who can already read a tenant's rows could test guesses for a
+low-entropy request. A change of the canonical form requires a new version
+prefix; `v1` values are never recomputed.
+
+The operation type defaults to `generic` and the version to 1. A real adapter
+must pass its own type and raise the version whenever the meaning of its
+request changes.
+
+### Reservations created before migration `0007`
+
+They were possibly sent to a provider under the raw `operation_key`, and
+their request was never recorded. Migration `0007` does not rewrite them: it
+records that identity as it was (`provider_identity_scheme =
+legacy_operation_key`, `provider_operation_id = operation_key`) and leaves
+`request_fingerprint` empty. The application then fails closed: reusing such
+a key raises `operation_key_predates_request_binding` (a kind of key
+conflict) in every state. A legacy reservation is never executed, never
+looked up under the old tenant-unsafe identity and never replayed. It keeps
+holding capacity by the normal rules and is closed by the job-end trigger,
+the expiry sweep (released if never dispatched, `reconciliation_required` if
+dispatched) or manual reconciliation, where the recorded legacy identity
+tells the person what to search for at the provider. No such reservation
+existed in either application database when `0007` was applied (both had no
+reservations at all); the policy exists for exports restored later.
 
 ## Provisional business policies (owner decision pending)
 

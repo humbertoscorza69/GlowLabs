@@ -31,12 +31,12 @@ def make_budget(owner_engine, org_id, *, limit="10", category="research", provid
 
 
 def reserve(engine, org_id, key, amount="1", *, category="research", provider=None,
-            currency="USD", job_id=None, ttl_seconds=3600):
+            currency="USD", job_id=None, ttl_seconds=3600, **operation):
     with tenant_tx(engine, org_id=org_id) as conn:
         return service.reserve(
             conn, org_id=org_id, category=category, provider=provider, amount=Decimal(amount),
             currency=currency, operation_key=key, actor=ACTOR, on=TODAY, job_id=job_id,
-            ttl_seconds=ttl_seconds,
+            ttl_seconds=ttl_seconds, **operation,
         )
 
 
@@ -66,13 +66,17 @@ def ledger(owner_engine, reservation_id) -> list[tuple]:
 
 
 class FakeProvider:
-    """Deterministic metered provider. ``script`` maps an operation key to what
-    ``execute`` does: a ``Charged``/``NotCharged`` answer, or an exception to
-    raise (optionally after the charge was made, like a lost response)."""
+    """Deterministic metered provider, idempotent on the identity it is given
+    (the reservation's ``provider_operation_id``) and with one namespace for
+    every tenant, like a real provider account. ``next`` is what ``execute``
+    does for an identity it has not seen: a ``Charged``/``NotCharged`` answer,
+    or an exception to raise (optionally after the charge was made, like a
+    lost response). ``requests`` records what each identity was sent."""
 
     def __init__(self) -> None:
-        self.script: dict[str, Any] = {}
+        self.next: Any = Charged(Decimal("1"))
         self.charges: dict[str, Decimal] = {}
+        self.requests: dict[str, Any] = {}
         self.executed: list[str] = []
         self.lookups: list[str] = []
         self.can_look_up = True
@@ -80,8 +84,9 @@ class FakeProvider:
     def execute(self, operation_key: str, request: Any) -> Charged | NotCharged:
         self.executed.append(operation_key)
         if operation_key in self.charges:  # idempotent on the provider side
-            return Charged(self.charges[operation_key])
-        step = self.script.get(operation_key, Charged(Decimal("1")))
+            return Charged(self.charges[operation_key], self.requests.get(operation_key))
+        self.requests[operation_key] = request
+        step = self.next
         if isinstance(step, tuple):  # ("charge_then_fail", amount)
             self.charges[operation_key] = Decimal(step[1])
             raise TimeoutError("response lost after the provider charged")

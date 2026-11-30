@@ -4,7 +4,11 @@
 
 Each step is its own committed transaction, so a crash at any point leaves a
 state that says what may have happened (docs/budgets.md). The provider is
-reached through ``MeteredAdapter``; no real adapter exists yet. The test suite
+reached through ``MeteredAdapter`` and only ever sees the reservation's
+``provider_operation_id``: an identity assigned by the database, unique across
+tenants and the same for every retry and lookup of that reservation. The
+caller's ``operation_key`` is scoped to one organization and is never sent.
+No real adapter exists yet. The test suite
 drives this with a deterministic fake and calls no external service.
 """
 
@@ -21,6 +25,7 @@ from uuid import UUID
 from sqlalchemy import Connection
 
 from glowlabs.budgets import service
+from glowlabs.budgets.fingerprint import DEFAULT_OPERATION_TYPE
 from glowlabs.budgets.service import Actor
 
 
@@ -50,12 +55,14 @@ ProviderAnswer = Charged | NotCharged | Unknown
 
 
 class MeteredAdapter(Protocol):
-    def execute(self, operation_key: str, request: Any) -> Charged | NotCharged:
-        """Perform the operation. The provider must treat ``operation_key`` as
-        an idempotency key. Any exception means the outcome is unknown."""
+    def execute(self, provider_operation_id: str, request: Any) -> Charged | NotCharged:
+        """Perform the operation. The provider must treat
+        ``provider_operation_id`` as its idempotency key. Any exception means
+        the outcome is unknown."""
 
-    def lookup(self, operation_key: str) -> ProviderAnswer:
-        """What the provider knows about an operation sent earlier."""
+    def lookup(self, provider_operation_id: str) -> ProviderAnswer:
+        """What the provider knows about an operation sent earlier under the
+        same ``provider_operation_id``."""
 
 
 class OperationUnresolved(Exception):
@@ -96,16 +103,23 @@ def run_metered(
     request: Any = None,
     job_id: UUID | None = None,
     description: str | None = None,
+    operation_type: str = DEFAULT_OPERATION_TYPE,
+    operation_version: int = 1,
 ) -> Outcome:
     """``tx`` opens a tenant-scoped transaction (commit on exit). Raises
-    ``service.BudgetExceeded`` / ``service.NoBudget`` before anything is sent."""
+    ``service.BudgetExceeded`` / ``service.NoBudget`` before anything is sent,
+    and ``service.OperationKeyConflict`` if ``operation_key`` was used for a
+    different request, operation type or version: nothing is sent, looked up
+    or replayed then. ``request`` follows ``glowlabs.budgets.fingerprint``."""
     with tx() as conn:
         reservation, _ = service.reserve(
             conn, org_id=org_id, category=category, provider=provider, amount=estimate,
             currency=currency, operation_key=operation_key, actor=actor, on=on, job_id=job_id,
-            description=description,
+            description=description, request=request, operation_type=operation_type,
+            operation_version=operation_version,
         )
     res_id = reservation["id"]
+    provider_operation_id = reservation["provider_operation_id"]
 
     # Repeated call for an operation that already has an outcome.
     if reservation["status"] == "settled":
@@ -118,7 +132,7 @@ def run_metered(
     if reservation["dispatched_at"] is not None:
         # An earlier attempt may have reached the provider. Ask; never resend blindly.
         try:
-            answer: ProviderAnswer = adapter.lookup(operation_key)
+            answer: ProviderAnswer = adapter.lookup(provider_operation_id)
         except Exception:  # noqa: BLE001 - any failure means "cannot tell"
             answer = Unknown("lookup_failed")
         return _apply(tx, res_id, answer, actor, replayed=True, after_lookup=True)
@@ -126,7 +140,7 @@ def run_metered(
     with tx() as conn:
         service.mark_dispatched(conn, res_id, actor)
     try:
-        answer = adapter.execute(operation_key, request)
+        answer = adapter.execute(provider_operation_id, request)
     except Exception:  # noqa: BLE001 - timeout, dropped connection, crash in the client
         answer = Unknown("outcome_unknown_after_dispatch")
     return _apply(tx, res_id, answer, actor, replayed=False, after_lookup=False)
