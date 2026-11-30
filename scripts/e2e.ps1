@@ -25,7 +25,7 @@ param(
 
 $database = 'glowlabs_e2e'
 $storage  = Join-Path $RunDir 'e2e-storage'
-$overrides = "GLOWLABS_DB_NAME=$database;GLOWLABS_STORAGE_ROOT=$storage;GLOWLABS_UPLOAD_MAX_BYTES=1048576;GLOWLABS_SNAPSHOT_STEP_DELAY_MS=0"
+$overrides = "GLOWLABS_DB_NAME=$database;GLOWLABS_STORAGE_ROOT=$storage;GLOWLABS_UPLOAD_MAX_BYTES=1048576;GLOWLABS_PROXY_JSON_MAX_BYTES=65536;GLOWLABS_SNAPSHOT_STEP_DELAY_MS=0"
 if ($Engine) { $overrides += ";GLOWLABS_DB_ENGINE=$Engine" }
 $env:GLOWLABS_TEST_OVERRIDES = $overrides
 $env:VIRTUAL_ENV = $null
