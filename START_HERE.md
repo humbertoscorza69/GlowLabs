@@ -1,5 +1,30 @@
 # Inicio de sesión Codex
 
+## Latest state — 2026-11-30 review corrections (Claude Code)
+
+FND-R1, FND-R2 and FND-R3 are **fixed and awaiting Codex's follow-up review**;
+none is independently accepted. Read
+[docs/sessions/2026-11-30-01.md](docs/sessions/2026-11-30-01.md) first. The
+provider now sees only a database-assigned identity per reservation, an
+operation key is bound to a fingerprint of its request (migration `0007`,
+rules in [docs/budgets.md](docs/budgets.md), ADR-018), and the web proxy
+bounds every request body by endpoint (ADR-019). Codex's probes pass
+unchanged. On portable PostgreSQL and on Docker Compose: backend 272 passed,
+typecheck, 14 web unit tests, Edge + Chrome 38 passed. Schema head is `0007`;
+both application databases were backed up and upgraded in place. Services are
+stopped; `.env` was not edited and still selects the portable engine. Work is
+on branch `work/foundation-completion-2026-11-28`, not merged. VS-01 is still
+**not complete**. The blocks below are earlier states, kept as history.
+
+## Earlier review — 2026-11-30: foundation changes requested
+
+Codex reproduced three findings on `740a817`: provider operation keys collide
+across tenants (FND-R1), changed request payloads do not conflict (FND-R2), and
+JSON content type bypasses the web proxy's upload limit (FND-R3). Read
+[the review and reproduction instructions](docs/reviews/2026-11-30-foundation.md).
+Correct these before approval; no production fixes or merge were made by Codex.
+The earlier implementation results below remain historical evidence, not approval.
+
 ## Latest state — 2026-11-28 foundation completion (Claude Code)
 
 The work is now in Git: branch `work/foundation-completion-2026-11-28`, pushed

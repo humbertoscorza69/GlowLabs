@@ -1,5 +1,36 @@
 # Backlog ejecutable
 
+## Review corrections — 2026-11-30 (Claude Code): FIXED, awaiting Codex review
+
+Evidence: [docs/sessions/2026-11-30-01.md](docs/sessions/2026-11-30-01.md).
+"FIXED" = corrected and tested by the implementer on Windows; **not**
+independently accepted. Codex's probes pass unchanged. VS-01 is not complete.
+
+| ID | Parent | Status | Correction |
+| --- | --- | --- | --- |
+| FND-R1 | F1-05 | FIXED, review pending | Provider sees only `provider_operation_id` (`glr1-<reservation UUID>`, assigned by the database, immutable) for execute and lookup; migration `0007`; legacy reservations fail closed (ADR-018) |
+| FND-R2 | F1-05 | FIXED, review pending | Versioned canonical request fingerprint stored per reservation; changed request, operation type or version conflicts before anything is sent or replayed (ADR-018) |
+| FND-R3 | F1-06 | FIXED, review pending | Proxy limits every body by endpoint, counts received bytes, ignores Content-Type, validates Content-Length, times out, cleans up on disconnect (ADR-019) |
+
+Suites after the corrections, portable PostgreSQL and Docker Compose alike:
+backend 272 passed, web typecheck + 14 unit tests, Edge + Chrome 38 passed.
+Schema head `0007`; both application databases backed up and upgraded.
+
+## Codex review — 2026-11-30: changes requested (historical)
+
+Review: [findings, acceptance criteria and probes](docs/reviews/2026-11-30-foundation.md).
+Superseded by the block above; kept as the record of what was requested.
+
+| ID | Parent | Status at review | Required correction |
+| --- | --- | --- | --- |
+| FND-R1 | F1-05 | P1 | Tenant-safe provider operation identity for execute and lookup; preserve retry identity |
+| FND-R2 | F1-05 | P2 | Bind reservation idempotency to a canonical semantic request fingerprint |
+| FND-R3 | F1-06 | P2 | Enforce proxy body limits independent of Content-Type and Content-Length |
+
+Dependencies: FND-R1/R2 share the budget contract and should have one owner;
+FND-R3 can be corrected independently. Acceptance: review probes green plus
+targeted regression tests and the existing suites. No external paid calls needed.
+
 ## Foundation completion — 2026-11-28 (Claude Code): REVIEW, awaiting Codex
 
 Evidence: [docs/sessions/2026-11-28-01.md](docs/sessions/2026-11-28-01.md).

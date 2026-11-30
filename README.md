@@ -218,6 +218,9 @@ billing. The rules are in [docs/budgets.md](docs/budgets.md); in short:
 - if the outcome is unknown after the request was sent, the reservation stays
   held as "needs reconciliation" until an owner or admin records what happened.
   An unknown charge is never treated as zero;
+- a provider only ever sees an identity that belongs to one reservation of
+  one organization, and an operation key cannot be reused for a different
+  request;
 - work covered by a fixed subscription or done on this computer does not use a
   budget.
 
@@ -235,6 +238,13 @@ file IDs. The file name is kept as a label.
   its name or declared type is refused, as is anything not on the allow-list.
 - The size limit is `GLOWLABS_UPLOAD_MAX_BYTES` (default 200 MiB). Uploads are
   streamed to disk, not held in memory.
+- The web server limits every request body before the API sees it. Which
+  limit applies depends on the endpoint, not on the declared content type:
+  the upload limit for a file upload, `GLOWLABS_PROXY_JSON_MAX_BYTES`
+  (default 1 MiB) for everything else. A declared size over the limit is
+  refused at once (413); the bytes actually received are counted too, so a
+  missing or false size cannot get around it. If the API stays silent for
+  `GLOWLABS_PROXY_TIMEOUT_MS` (default 2 minutes) the answer is 504.
 - Stored files are read-only and cannot be changed or deleted through the
   application. Downloads need a session and membership every time and are
   always saved as a download, never opened by the browser.

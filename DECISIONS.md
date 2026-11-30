@@ -201,3 +201,44 @@ a test-only override of settings in the process environment
 (`GLOWLABS_TEST_OVERRIDES`, read by `scripts\_common.ps1`). `.env` is never
 edited and the application database receives no test data. The same mechanism
 selects the Docker Compose engine for a run (`-Engine docker`).
+
+### ADR-018 — PROPOSED: provider operation identity and request fingerprint for budget reservations
+
+Session 2026-11-30-01, correcting review findings FND-R1 and FND-R2. Rules:
+[docs/budgets.md](docs/budgets.md), "Operation identity". The caller's
+`operation_key` stays tenant-scoped and is never sent to a provider. Each
+reservation gets a `provider_operation_id` (`glr1-<reservation UUID>`)
+assigned by a database trigger and immutable; execution and lookup use only
+that. Each reservation stores a versioned SHA-256 fingerprint of its canonical
+semantic request (operation type and version, financial terms, request
+inputs); the raw request is not stored. Reusing a key with a different
+fingerprint is the existing `operation_key_reused` conflict.
+
+Alternatives not taken: prefixing the caller key with the organization
+(still caller-controlled, and long keys can exceed provider limits); a keyed
+hash (needs a managed secret and its rotation; revisit if requests with
+guessable content ever need protection from people who can read the table).
+
+Compatibility: reservations from before migration `0007` are marked
+`legacy_operation_key`, are not rewritten, and fail closed on reuse. The
+metered-adapter protocol keeps its shape, but its first argument is now the
+provider operation identity; the request passed to `run_metered` must follow
+the fingerprint input contract (no floats).
+
+### ADR-019 — PROPOSED: the web proxy bounds every request body by endpoint
+
+Session 2026-11-30-01, correcting review finding FND-R3. The proxy route
+chooses the limit from the endpoint (POST to a path ending in `/assets` is a
+file upload, streamed, `GLOWLABS_UPLOAD_MAX_BYTES`; anything else is read
+into memory up to `GLOWLABS_PROXY_JSON_MAX_BYTES`, default 1 MiB). Content-Type
+plays no part. Content-Length is used only to refuse early; received bytes are
+always counted, and a body longer or shorter than its declared length is
+refused. All upstream calls use the Node HTTP client with a timeout
+(`GLOWLABS_PROXY_TIMEOUT_MS`, default 120 s, 504 on expiry); a client
+disconnect destroys the upstream request.
+
+Consequences: a new upload endpoint must end in `/assets` or be added to
+`isAssetUpload`; otherwise it is held to the small limit, which is the safe
+failure. The API itself still has no general limit for JSON bodies: it is
+bound to loopback and reached only through this proxy. Add one in the API if
+that ever changes.
