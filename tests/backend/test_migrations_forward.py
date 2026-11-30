@@ -8,6 +8,7 @@ from decimal import Decimal
 import pytest
 from alembic import command
 from sqlalchemy import create_engine, text
+from sqlalchemy.exc import IntegrityError
 
 from budget_helpers import ACTOR, FakeProvider
 from glowlabs.budgets import service
@@ -196,4 +197,74 @@ def test_upgrade_from_0006_keeps_reservations_and_marks_them_legacy(settings):
         admin = create_engine(settings.db_url("admin", "postgres"), isolation_level="AUTOCOMMIT")
         with admin.connect() as conn:
             conn.execute(text(f'DROP DATABASE IF EXISTS "{LEGACY_DB}" WITH (FORCE)'))
+        admin.dispose()
+
+
+V1_DB = "glowlabs_test_upgrade_0007"
+_NEW_ROW = (
+    "INSERT INTO budget_reservations (organization_id, budget_id, operation_key, request_hash,"
+    " request_fingerprint, amount_reserved, currency, status, dispatched_at, actual_amount,"
+    " resolution_reason, expires_at, actor_label, closed_at)"
+    " VALUES (:o, :b, :k, 'h', :f, 1, 'USD', :s, CASE WHEN :d THEN now() END, :a, :r,"
+    " now() + interval '1 hour', 'old', CASE WHEN :c THEN now() END)"
+)
+
+
+def test_upgrade_from_0007_keeps_v1_fingerprints_and_accepts_v2(settings):
+    """FND-R2a: 0008 only widens the format check. Stored v1 fingerprints and
+    provider identities are not touched, in any reservation state."""
+    provision(settings, V1_DB, drop=True)
+    engine = create_engine(settings.db_url("migrator", V1_DB))
+    v1, v2 = "v1:" + "a" * 64, "v2:" + "b" * 64
+
+    def insert(key, fingerprint, row=_LEGACY_ROWS[0]):
+        _, status, dispatched, actual, reason, closed = row
+        with engine.begin() as conn:
+            conn.execute(text(_NEW_ROW), {
+                "o": org, "b": budget, "k": key, "f": fingerprint, "s": status, "d": dispatched,
+                "a": Decimal(actual) if actual else None, "r": reason, "c": closed})
+
+    def snapshot():
+        with engine.connect() as conn:
+            return list(conn.execute(text(
+                "SELECT t::text FROM budget_reservations t ORDER BY id")).scalars())
+
+    try:
+        upgrade(settings, V1_DB, "0007")
+        with engine.begin() as conn:
+            ids = seed(conn, "test-only-password-not-a-secret")
+            org = ids["orgs"]["aurora-studio"]
+            budget = conn.execute(text(
+                "INSERT INTO budgets (organization_id, category, period_month, currency, limit_amount)"
+                " VALUES (:o, 'research', :m, 'USD', 10) RETURNING id"),
+                {"o": org, "m": date.today().replace(day=1)}).scalar()
+        for row in _LEGACY_ROWS:  # one v1 reservation in every state
+            insert(row[0], v1, row)
+        with pytest.raises(IntegrityError):  # revision 0007 knows v1 only
+            insert("v2-too-early-0001", v2)
+        before = snapshot()
+        assert len(before) == 5
+
+        upgrade(settings, V1_DB, "head")
+
+        assert snapshot() == before  # every column of every row, updated_at included
+        insert("v2-accepted-0001", v2)
+        insert("v1-still-valid-0001", v1)
+        for bad in ("v3:" + "c" * 64, "v2:" + "b" * 63, "v2:" + "B" * 64, "b" * 64):
+            with pytest.raises(IntegrityError):
+                insert("bad-format-0001", bad)
+
+        # Back to 0007 with a v2 row present: rows stay, new rows are v1 only again.
+        command.downgrade(alembic_config(settings, V1_DB), "0007")
+        assert len(snapshot()) == 7
+        with pytest.raises(IntegrityError):
+            insert("v2-after-downgrade-1", v2)
+        insert("v1-after-downgrade-1", v1)
+        upgrade(settings, V1_DB, "head")
+        assert len(snapshot()) == 8
+    finally:
+        engine.dispose()
+        admin = create_engine(settings.db_url("admin", "postgres"), isolation_level="AUTOCOMMIT")
+        with admin.connect() as conn:
+            conn.execute(text(f'DROP DATABASE IF EXISTS "{V1_DB}" WITH (FORCE)'))
         admin.dispose()

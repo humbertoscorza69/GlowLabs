@@ -13,19 +13,23 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date
-from decimal import Decimal
+from decimal import ROUND_HALF_EVEN, Context, Decimal
 from typing import Any
 from uuid import UUID
 
 from sqlalchemy import Connection, text
 
-from glowlabs.budgets.fingerprint import DEFAULT_OPERATION_TYPE, request_fingerprint
+from glowlabs.budgets.fingerprint import (
+    DEFAULT_OPERATION_TYPE, fingerprint_as_stored, request_fingerprint,
+)
 from glowlabs.domain.snapshot import sha256_hex
 from glowlabs.jobs.queue import audit
 
 CATEGORIES = ("ai_inference", "research", "media_processing", "other")
 DEFAULT_TTL_SECONDS = 24 * 3600
 _SIX_PLACES = Decimal("0.000001")
+# Amounts are rounded the same way whatever decimal context the caller has.
+_MONEY_CONTEXT = Context(prec=60, rounding=ROUND_HALF_EVEN)
 
 
 class BudgetError(Exception):
@@ -64,6 +68,16 @@ class LegacyReservation(OperationKeyConflict):
     code = "operation_key_predates_request_binding"
 
 
+class UnverifiableFingerprint(OperationKeyConflict):
+    """The key belongs to a reservation whose fingerprint was written by an
+    earlier version of the canonical form that cannot verify this request
+    (``v1`` and a request holding a ``Decimal``; review finding FND-R2a). It
+    is treated like a legacy reservation: never executed, looked up or
+    replayed through this key."""
+
+    code = "operation_key_fingerprint_unverifiable"
+
+
 class ReservationNotFound(BudgetError):
     code = "reservation_not_found"
 
@@ -89,7 +103,7 @@ class Actor:
 
 
 def money(value: Decimal | int | str) -> Decimal:
-    return Decimal(value).quantize(_SIX_PLACES)
+    return Decimal(value).quantize(_SIX_PLACES, context=_MONEY_CONTEXT)
 
 
 def _lock_budget(conn: Connection, budget_id: UUID) -> None:
@@ -228,11 +242,12 @@ def reserve(
     the contract of ``glowlabs.budgets.fingerprint``; only its fingerprint is
     stored."""
     amount = money(amount)
-    fingerprint = request_fingerprint(
+    fields: dict[str, Any] = dict(
         org_id=org_id, operation_key=operation_key, operation_type=operation_type,
         operation_version=operation_version, category=category, provider=provider,
         amount=amount, currency=currency, job_id=job_id, request=request,
     )
+    fingerprint = request_fingerprint(**fields)
     # Financial terms only; kept as written by migration 0005.
     request_hash = sha256_hex(
         {"category": category, "provider": provider, "amount": str(amount),
@@ -248,7 +263,11 @@ def reserve(
             return None
         if row["request_fingerprint"] is None:
             raise LegacyReservation()
-        if row["request_fingerprint"] != fingerprint or row["request_hash"] != request_hash:
+        # Compared in the version the row was written with; never recomputed.
+        expected = fingerprint_as_stored(row["request_fingerprint"], **fields)
+        if expected is None:
+            raise UnverifiableFingerprint()
+        if row["request_fingerprint"] != expected or row["request_hash"] != request_hash:
             raise OperationKeyConflict()
         return dict(row)
 

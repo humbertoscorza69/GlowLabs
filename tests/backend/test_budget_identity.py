@@ -216,7 +216,7 @@ def test_only_the_fingerprint_is_stored(budgets, ids, worker_engine, owner_engin
             rows = conn.execute(text(f"SELECT t::text FROM {table} t")).scalars().all()
             assert rows and not any(secret in row for row in rows), table
     row = _rows(owner_engine)[0]
-    assert row["request_fingerprint"].startswith("v1:") and len(row["request_fingerprint"]) == 67
+    assert row["request_fingerprint"].startswith("v2:") and len(row["request_fingerprint"]) == 67
 
 
 def test_fingerprint_is_deterministic_and_scoped():
@@ -228,7 +228,7 @@ def test_fingerprint_is_deterministic_and_scoped():
     )
     fixed = request_fingerprint(**base)
     # Pinned: a change of the canonical form must be a new fingerprint version.
-    assert fixed == "v1:0b04ab8dd9ad8bd5da9430c1afe970bcf0722e6bf9abed9c1ae471a21a7a9114"
+    assert fixed == "v2:30d925348fb67873239e7bd9cb7c761733f95ca9d3a93d5bc94254781384ec49"
     plus_two = timezone(timedelta(hours=2))
     equal = {**base, "amount": D("1"), "request": {
         "a": {"when": datetime(2026, 1, 1, 14, tzinfo=plus_two)}, "b": (1, "1", D("1.00"), None, True)}}
