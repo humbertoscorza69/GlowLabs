@@ -363,8 +363,11 @@ browsers, through Playwright channels).
 
 **Safari: not tested.** It needs an actual Mac; Playwright's WebKit build is not
 Safari and is deliberately not used as a substitute. When a Mac is available
-and remote access has been authorized, repeat the manual checklist in
-`docs/sessions/2026-11-26-01.md`.
+and remote access has been authorized, run
+[docs/acceptance/safari-checklist.md](docs/acceptance/safari-checklist.md)
+(it replaces the earlier list in `docs/sessions/2026-11-26-01.md`). The other
+open acceptance checks are in
+[docs/acceptance/vs01-remaining.md](docs/acceptance/vs01-remaining.md).
 
 ## Backup and restore
 
