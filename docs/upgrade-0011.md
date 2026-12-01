@@ -1,0 +1,156 @@
+# Upgrading the application databases to revision 0011
+
+For the owner. Status on 2026-12-01: both application databases (portable
+PostgreSQL and Docker Compose, each with its own separate data) are at
+revision `0008`. The code needs `0011`, so `scripts\start.ps1` refuses to
+start until this upgrade is done. **Nobody has run it on the application
+databases; it needs the owner's decision.**
+
+It was rehearsed on 2026-12-01 on disposable databases with representative
+synthetic data, on both engines: backup, restore of that backup into a
+separate database, `0008` to `0011`, then login, member permissions, password
+change and budget reconciliation; every row that existed before was
+unchanged (session `docs/sessions/2026-12-01-04.md`).
+
+## What the upgrade changes
+
+| Revision | Change | Existing rows |
+| --- | --- | --- |
+| `0009` | the application may read the schema revision | untouched |
+| `0010` | membership status, invitations, password-change support | untouched; every existing membership is `active` |
+| `0011` | sessions are issued by the database; invitation replacement rule | untouched; open sessions stay valid |
+
+Review state: `0008` and the corrections in `0011` are accepted by Codex.
+`0009` and `0010` were reviewed at commit `4717ef4`; that review asked for
+two corrections (ACC-R1, ACC-R2), which are what `0011` contains. See
+`BACKLOG.md` for the current acceptance status of each item.
+
+## Before you start: the database port
+
+Windows on this PC currently reserves TCP ports 55365-55464, which includes
+the configured database port 55432. Check:
+
+```powershell
+scripts\doctor.ps1
+```
+
+If it reports `Database port 55432  FAIL  Windows has reserved ...`, use
+another port. Either edit `GLOWLABS_DB_PORT` in `.env` once (permanent), or
+set it for the current PowerShell window only, and then run **every** command
+below in that same window:
+
+```powershell
+$env:GLOWLABS_TEST_OVERRIDES = 'GLOWLABS_DB_PORT=65432'
+```
+
+The data does not depend on the port. All scripts use the same effective
+port; `scripts\db.ps1 status` tells you if a running server uses another one.
+
+## Steps (portable PostgreSQL, the engine `.env` selects)
+
+Run from the repository root, one line at a time.
+
+```powershell
+scripts\stop.ps1 -KeepDatabase
+```
+```powershell
+scripts\db.ps1 start
+```
+```powershell
+scripts\backup.ps1
+```
+
+Note the file name it prints (`backups\glowlabs-<time>.dump`). Check that the
+backup can be restored, into a new database that is thrown away afterwards
+(use the name printed above):
+
+```powershell
+scripts\restore.ps1 -BackupFile backups\glowlabs-<time>.dump -TargetDatabase glowlabs_verify_before_0011
+```
+
+It must print `Checksum verified.`, row counts, and `schema revision: 0008`.
+Compare the row counts with what you expect. Then upgrade:
+
+```powershell
+scripts\migrate.ps1
+```
+
+Expected last line: `Database 'glowlabs' is at revision head.`
+
+## Verify
+
+```powershell
+scripts\doctor.ps1
+```
+
+Expected: `Database schema  OK  Database 'glowlabs': schema revision 0011, as
+this code expects.`
+
+```powershell
+scripts\start.ps1
+```
+
+Expected: `Schema check: compatible ...` and then the three services start.
+In the browser (`http://127.0.0.1:3100`):
+
+1. Sign in with your usual account: it works, and your organization and
+   brands are there.
+2. Open **Members**: every existing member is listed as active.
+3. Open **Budgets**: budgets and reservations are as before.
+4. Open **Activity**: earlier jobs are listed.
+
+People who were signed in before the upgrade stay signed in.
+
+## The Docker Compose database
+
+Only if you use that engine. Docker Desktop must be running. In a PowerShell
+window, add the engine to the override (keep the port part if you needed it)
+and repeat the same steps; back up into a separate folder:
+
+```powershell
+$env:GLOWLABS_TEST_OVERRIDES = 'GLOWLABS_DB_ENGINE=docker;GLOWLABS_DB_PORT=65432'
+```
+```powershell
+scripts\db.ps1 start
+```
+```powershell
+scripts\backup.ps1 -OutputDirectory backups\compose
+```
+```powershell
+scripts\migrate.ps1
+```
+```powershell
+scripts\doctor.ps1
+```
+```powershell
+scripts\db.ps1 stop
+```
+
+The two engines use the same port: stop one before starting the other. If
+Docker Desktop shows an error dialog, do **not** choose "Reset to factory
+defaults": that deletes the volume that holds this database.
+
+## If something goes wrong
+
+- **The upgrade stops with an error:** nothing was changed; the whole upgrade
+  is one transaction. Keep the message and do not retry blindly.
+- **You want the old state back after a successful upgrade:** there is no
+  downgrade for a database in use (see `docs/accounts.md`, "Rolling back").
+  The way back is the backup: restore it into a new database
+  (`scripts\restore.ps1`), set `GLOWLABS_DB_NAME` to that database in `.env`,
+  and run the code that matches `0008`. Everything written after the backup
+  is not in the restored copy. This is a decision for the owner, never
+  automatic.
+- Keep the backup file and its `.manifest.json`; copy them to another disk.
+
+## Afterwards
+
+Remove the throwaway verification database when you no longer need it (it is
+a full copy of your data):
+
+```powershell
+services\backend\.venv\Scripts\python.exe -m glowlabs.db.provision --database glowlabs_verify_before_0011 --drop
+```
+
+That command drops and recreates it empty; it only ever touches the database
+named on the command line.
