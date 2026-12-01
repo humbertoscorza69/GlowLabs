@@ -327,6 +327,14 @@ names, descriptions) is never translated automatically.
 To add a string: add the key to both JSON files (`pnpm test:unit` fails if they
 differ) and use `t("section.key")`.
 
+## Demo and upgrade runbooks
+
+- [docs/demo-vs01.md](docs/demo-vs01.md): `scripts\demo.ps1` runs the
+  foundation demo on an isolated stack with synthetic fixtures and prints one
+  PASS line per step; `-KeepRunning` leaves it up to click through.
+- [docs/upgrade-0011.md](docs/upgrade-0011.md): how to back up, upgrade and
+  verify the application database when the code needs a newer schema.
+
 ## Tests
 
 ```powershell

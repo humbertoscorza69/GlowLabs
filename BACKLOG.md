@@ -1,5 +1,26 @@
 # Backlog ejecutable
 
+## Reproducible upgrade, VS-01 demo, F2-01 proposal — 2026-12-01 (Claude Code): REVIEW, awaiting Codex
+
+Evidence: [docs/sessions/2026-12-01-04.md](docs/sessions/2026-12-01-04.md).
+Base `1b32c84` (ACC-R1, ACC-R2 accepted by Codex). New work here is
+implemented and tested by the implementer, **not independently accepted**.
+VS-01 is **not complete**.
+
+| ID | Status | Done in this session | Still missing |
+| --- | --- | --- | --- |
+| ACC-R1, ACC-R2 | ACCEPTED (Codex, `1b32c84`) | Compose validation that was pending: done, green | — |
+| F1-01 | REVIEW | Scripts use one effective database port (`doctor.ps1` schema check, `db.ps1` status/start); clear message when Windows has reserved a port; `scripts\demo.ps1` | Clean-machine install |
+| F1-02 | REVIEW | `0008` to `0011` rehearsed on disposable data on both engines with backup, restore and functional checks; owner runbook [docs/upgrade-0011.md](docs/upgrade-0011.md) | The upgrade of the application databases themselves: owner's decision |
+| F1-07 | BLOCKED (partial) | Scripted VS-01 demo (13 steps) green on both engines; runbook [docs/demo-vs01.md](docs/demo-vs01.md); full suites and browser suites green on both engines | Real Safari; clean machine; reboot; owner decisions (ADR-010, -014, -015, -023); Codex review |
+| F2-01 | TODO, proposal ready | Contract, fixtures and 13 acceptance cases as a proposal: [docs/proposals/f2-01-ai-provider.md](docs/proposals/f2-01-ai-provider.md) (ADR-025). **No code**: its dependencies F1-07 and F0-08 are not met | Decision whether the offline part may start before VS-01 closes; then implementation |
+
+Suites on portable PostgreSQL and on Docker Compose (database on loopback
+port 65432 by process override; Windows reserves 55432 on this PC): backend
+368 passed, web typecheck + 14 unit tests, Edge + Chrome 56 passed, all
+review probes pass. Schema head `0011`; application databases untouched at
+`0008`.
+
 ## Codex follow-up — 2026-12-01
 
 ACC-R1/R2 accepted at `1b32c84`. Reviewed the session issuance lock and

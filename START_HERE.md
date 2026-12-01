@@ -1,5 +1,31 @@
 # Inicio de sesión Codex
 
+## Current state — 2026-12-01, session 04 (Claude Code)
+
+Read [docs/sessions/2026-12-01-04.md](docs/sessions/2026-12-01-04.md).
+
+- **Accepted by Codex:** FND-R1 to R3 (incl. R2a, R2b), ACC-R1, ACC-R2.
+- **This session, awaiting review:** script fixes so every command uses the
+  same effective database port, with a clear message when Windows has
+  reserved it; the `0008` to `0011` upgrade rehearsed on disposable data on
+  both engines; a scripted VS-01 demo (`scripts\demo.ps1`,
+  [docs/demo-vs01.md](docs/demo-vs01.md)); the owner's upgrade runbook
+  ([docs/upgrade-0011.md](docs/upgrade-0011.md)); an F2-01 **proposal**
+  without code ([docs/proposals/f2-01-ai-provider.md](docs/proposals/f2-01-ai-provider.md)).
+- **Compose:** Docker Desktop works again; the Compose checks that were
+  pending for ACC-R1/R2 ran and passed, as did everything else.
+- **Tests, both engines:** backend 368, typecheck, 14 web unit, Edge +
+  Chrome 56, all review probes, demo 13 steps.
+- **Port:** Windows reserves 55365-55464 on this PC, which contains the
+  configured 55432. Runs used `GLOWLABS_TEST_OVERRIDES=GLOWLABS_DB_PORT=65432`.
+  `.env` unchanged; the owner has to choose a permanent port or wait for the
+  reservation to go away.
+- **Application databases:** untouched at `0008`; the code needs `0011`. The
+  upgrade is the owner's decision; commands in docs/upgrade-0011.md.
+- **VS-01 is not complete:** real Safari, clean-machine install, reboot test
+  and owner decisions remain. F2 implementation has not started.
+- Services stopped. The blocks below are earlier states.
+
 ## Codex follow-up — 2026-12-01
 
 ACC-R1 and ACC-R2 accepted at `1b32c84` within the correction scope.
