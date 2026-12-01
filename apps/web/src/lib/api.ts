@@ -31,6 +31,13 @@ export type Job = Schemas["JobOut"];
 export type JobStatus = Job["status"];
 export type AuditEvent = Schemas["AuditEventOut"];
 export type UsageEvent = Schemas["UsageEventOut"];
+export type Member = Schemas["MemberOut"];
+export type MemberList = Schemas["MemberList"];
+export type Role = Member["role"];
+export type Invitation = Schemas["InvitationOut"];
+export type InvitationCreated = Schemas["InvitationCreated"];
+export type InvitationPreview = Schemas["InvitationPreview"];
+export type InvitationAccepted = Schemas["InvitationAccepted"];
 
 export const TERMINAL_STATUSES: JobStatus[] = ["succeeded", "failed", "cancelled", "dead_letter"];
 

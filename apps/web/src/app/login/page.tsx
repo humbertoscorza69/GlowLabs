@@ -13,10 +13,33 @@ export default function LoginPage() {
   const router = useRouter();
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  // A person who came from an invitation link goes back to it after signing in.
+  const landing = () => {
+    try {
+      return window.sessionStorage.getItem("glowlabs_invite") ? "/invite" : "/brands";
+    } catch {
+      return "/brands";
+    }
+  };
 
   useEffect(() => {
-    if (me) router.replace("/brands");
+    if (me) router.replace(landing());
   }, [me, router]);
+
+  // One-time notice left by the page that ended the session (password change).
+  useEffect(() => {
+    try {
+      const flag = window.sessionStorage.getItem("glowlabs_notice");
+      if (flag) {
+        window.sessionStorage.removeItem("glowlabs_notice");
+        setNotice(flag);
+      }
+    } catch {
+      /* storage unavailable: no notice */
+    }
+  }, []);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -29,7 +52,7 @@ export default function LoginPage() {
         body: { email: form.get("email"), password: form.get("password") },
       });
       signIn(data);
-      router.replace("/brands");
+      router.replace(landing());
     } catch (caught) {
       setError(caught);
     } finally {
@@ -40,6 +63,11 @@ export default function LoginPage() {
   return (
     <section className="card card-narrow" aria-labelledby="login-title">
       <h1 id="login-title">{t("login.title")}</h1>
+      {notice === "password_changed" && (
+        <p className="notice" role="status">
+          {t("login.passwordChanged")}
+        </p>
+      )}
       <ErrorMessage error={error} />
       {/* method="post": if the form is ever submitted before scripts load, the
           browser must not put the credentials in the URL (the GET default). */}

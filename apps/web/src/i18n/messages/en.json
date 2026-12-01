@@ -12,7 +12,9 @@
     "language": "Language",
     "signOut": "Sign out",
     "signedInAs": "Signed in as {name}",
-    "budgets": "Budgets"
+    "budgets": "Budgets",
+    "members": "Members",
+    "account": "Account"
   },
   "languages": {
     "en": "English",
@@ -23,7 +25,8 @@
     "email": "E-mail",
     "password": "Password",
     "submit": "Sign in",
-    "submitting": "Signing in…"
+    "submitting": "Signing in…",
+    "passwordChanged": "Your password was changed and all sessions were closed. Sign in again with the new password."
   },
   "common": {
     "back": "Back",
@@ -69,7 +72,12 @@
     "actual_amount": "Actual charge",
     "note": "Note",
     "resolution": "Resolution",
-    "file": "File"
+    "file": "File",
+    "current_password": "Current password",
+    "new_password": "New password",
+    "repeat_password": "Repeat the password",
+    "display_name": "Name",
+    "token": "Invitation link"
   },
   "brands": {
     "title": "Brands",
@@ -183,7 +191,14 @@
     "budget.reservation_released": "Reservation released",
     "budget.reservation_reconciliation_required": "Charge unknown, needs reconciliation",
     "asset.uploaded": "File uploaded",
-    "asset.downloaded": "File downloaded"
+    "asset.downloaded": "File downloaded",
+    "member.role_changed": "Member role changed",
+    "member.revoked": "Member access revoked",
+    "member.reactivated": "Member access restored",
+    "invitation.created": "Invitation created",
+    "invitation.revoked": "Invitation withdrawn",
+    "invitation.accepted": "Invitation accepted",
+    "user.password_changed": "Password changed"
   },
   "usage": {
     "outcome": "Outcome",
@@ -254,7 +269,22 @@
     "media_type_mismatch": "The file's content does not match its name or declared type.",
     "storage_path_unsafe": "The file could not be stored safely. Tell the administrator.",
     "asset_file_missing": "The stored file is missing. Tell the administrator.",
-    "storage_error": "The file could not be stored. Try again."
+    "storage_error": "The file could not be stored. Try again.",
+    "member_not_found": "Member not found.",
+    "member_change_not_allowed": "Your role does not allow this change to this member.",
+    "last_owner": "An organization must keep at least one active owner.",
+    "invitation_role_not_allowed": "Your role does not allow inviting with this role.",
+    "already_member": "This person is already a member.",
+    "invitation_not_found": "Invitation not found.",
+    "invitation_not_pending": "The invitation is no longer open.",
+    "invitation_invalid": "This invitation link is not valid.",
+    "invitation_used": "This invitation was already used.",
+    "invitation_revoked": "This invitation was withdrawn.",
+    "invitation_expired": "This invitation has expired. Ask for a new one.",
+    "invitation_email_mismatch": "This invitation is for a different account.",
+    "account_exists": "An account with this e-mail already exists. Sign in to accept.",
+    "password_changed_concurrently": "The password was changed in the meantime. Try again.",
+    "current_password_incorrect": "The current password is not correct."
   },
   "validation": {
     "generic": "{field}: value is not valid.",
@@ -290,7 +320,11 @@
     "empty_upload": "{field}: the file is empty.",
     "too_large": "{field}: larger than the upload limit.",
     "unsupported_media_type": "{field}: this kind of file is not accepted.",
-    "media_type_mismatch": "{field}: the content does not match the name or type."
+    "media_type_mismatch": "{field}: the content does not match the name or type.",
+    "incorrect": "{field}: not correct.",
+    "same_as_current": "{field}: must be different from the current password.",
+    "mismatch": "{field}: the two entries are not the same.",
+    "password_too_short": "{field}: use at least 12 characters."
   },
   "goals": {
     "title": "Goals",
@@ -386,7 +420,12 @@
     "noActual_settled": "—",
     "new": "New budget",
     "create": "Create budget",
-    "providerHelp": "Optional. Leave empty for any provider in the category."
+    "providerHelp": "Optional. Leave empty for any provider in the category.",
+    "providerIdentity": "Provider operation",
+    "sentAt": "Sent to the provider: {date}",
+    "notSent": "Not sent to the provider",
+    "legacyIdentity": "This reservation predates per-reservation identities: the identity is the caller's own key and may not be unique at the provider. Match the date and amount too.",
+    "notVerifiable": "This request cannot be re-verified automatically."
   },
   "budgetCategories": {
     "ai_inference": "AI usage (metered)",
@@ -444,5 +483,71 @@
     "audio/wav": "WAV audio",
     "application/pdf": "PDF document",
     "text/plain": "Plain text"
+  },
+  "roles": {
+    "owner": "Owner",
+    "admin": "Administrator",
+    "editor": "Editor",
+    "reviewer": "Reviewer",
+    "viewer": "Viewer"
+  },
+  "memberStatus": {
+    "active": "Active",
+    "revoked": "Access revoked"
+  },
+  "invitationStatus": {
+    "pending": "Pending",
+    "accepted": "Accepted",
+    "revoked": "Withdrawn",
+    "expired": "Expired"
+  },
+  "members": {
+    "title": "Members",
+    "help": "People with access to this organization and the invitations that are still open.",
+    "list": "People",
+    "role": "Role",
+    "you": "you",
+    "deactivated": "Account deactivated",
+    "roleOf": "Role of {email}",
+    "revoke": "Revoke access",
+    "revokeOf": "Revoke access of {email}",
+    "restore": "Restore access",
+    "restoreOf": "Restore access of {email}",
+    "invitations": "Invitations",
+    "invitationsHelp": "Invite someone by e-mail address. GlowLabs does not send e-mail: you get a link to hand over personally.",
+    "invite": "Create invitation",
+    "noInvitations": "There are no invitations yet.",
+    "expires": "Expires",
+    "withdraw": "Withdraw",
+    "withdrawOf": "Withdraw invitation for {email}",
+    "linkTitle": "Invitation link for {email}",
+    "linkOnce": "This link is shown only once. Nothing was e-mailed: deliver it personally to the invited person. If you lose it, withdraw the invitation and create a new one. Anyone who has the link can use it until it expires.",
+    "linkLabel": "Invitation link",
+    "copyLink": "Copy link",
+    "copied": "Copied"
+  },
+  "invite": {
+    "title": "Invitation",
+    "missing": "This page needs an invitation link. Open the link you were given.",
+    "askAgain": "Ask the person who invited you for a new link.",
+    "summary": "You are invited to join {organization} as {role}, with the e-mail address",
+    "expires": "Valid until {date}",
+    "createAccount": "Choose your name and a password to create your account.",
+    "displayName": "Your name",
+    "createSubmit": "Create account",
+    "registered": "Your account was created. Sign in to continue.",
+    "goToLogin": "Go to sign in",
+    "signInFirst": "Sign in as {email} to accept this invitation.",
+    "signIn": "Sign in",
+    "wrongAccount": "This invitation is for {email}, but you are signed in as {current}. Sign out first, then sign in as {email}.",
+    "accept": "Accept invitation"
+  },
+  "account": {
+    "title": "Account",
+    "you": "Your account",
+    "changePassword": "Change password",
+    "changePasswordHelp": "After the change, every session of your account is closed and you sign in again.",
+    "passwordHelp": "At least 12 characters.",
+    "submit": "Change password"
   }
 }

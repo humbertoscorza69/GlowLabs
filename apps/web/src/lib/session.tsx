@@ -11,6 +11,10 @@ interface SessionValue {
   setOrganization(id: string): void;
   can(permission: string): boolean;
   signIn(me: Me): void;
+  /** Reload the signed-in user (e.g. after accepting an invitation). */
+  refresh(): Promise<void>;
+  /** Forget the client-side session when the server already ended it. */
+  endSession(): void;
   signOut(): Promise<void>;
 }
 
@@ -44,9 +48,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  // Pages other than /login need a session.
+  // Pages other than /login and /invite need a session.
   useEffect(() => {
-    if (!loading && !me && pathname !== "/login") router.replace("/login");
+    if (!loading && !me && pathname !== "/login" && pathname !== "/invite") router.replace("/login");
   }, [loading, me, pathname, router]);
 
   const membership = useMemo(() => {
@@ -62,6 +66,17 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const signIn = useCallback((data: Me) => {
     setCsrfToken(data.csrf_token);
     setMe(data);
+  }, []);
+
+  const refresh = useCallback(async () => {
+    const data = await api<Me>("/auth/me");
+    setCsrfToken(data.csrf_token);
+    setMe(data);
+  }, []);
+
+  const endSession = useCallback(() => {
+    setCsrfToken("");
+    setMe(null);
   }, []);
 
   const signOut = useCallback(async () => {
@@ -82,9 +97,11 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       setOrganization,
       can: (permission) => membership?.permissions.includes(permission) ?? false,
       signIn,
+      refresh,
+      endSession,
       signOut,
     }),
-    [me, loading, membership, setOrganization, signIn, signOut],
+    [me, loading, membership, setOrganization, signIn, refresh, endSession, signOut],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

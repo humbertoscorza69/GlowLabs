@@ -164,6 +164,7 @@ export default function BudgetsPage() {
                     <th scope="col">{t("fields.status")}</th>
                     <th scope="col">{t("budgets.estimate")}</th>
                     <th scope="col">{t("budgets.actualCharge")}</th>
+                    <th scope="col">{t("budgets.providerIdentity")}</th>
                     <th scope="col">{t("activity.details")}</th>
                   </tr>
                 </thead>
@@ -177,6 +178,21 @@ export default function BudgetsPage() {
                         {item.actual_amount === null
                           ? t(`budgets.noActual_${item.status}`)
                           : money(item.actual_amount, item.currency)}
+                      </td>
+                      <td>
+                        <code>{item.provider_operation_id}</code>
+                        <br />
+                        <small>
+                          {item.dispatched_at
+                            ? t("budgets.sentAt", { date: format.dateTime(item.dispatched_at) })
+                            : t("budgets.notSent")}
+                        </small>
+                        {item.provider_identity_scheme === "legacy_operation_key" && (
+                          <small className="muted"> {t("budgets.legacyIdentity")}</small>
+                        )}
+                        {item.dispatched_at && item.request_fingerprint_version !== "v2" && (
+                          <small className="muted"> {t("budgets.notVerifiable")}</small>
+                        )}
                       </td>
                       <td>
                         {item.description}

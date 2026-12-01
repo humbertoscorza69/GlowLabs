@@ -125,7 +125,8 @@ if (-not (Test-PortListening $ports['Database'])) {
     Add-Check 'Database schema' 'INFO' 'not checked: project Python missing'
 } else {
     $ErrorActionPreference = 'Continue'
-    $schemaOut = @(& $VenvPython -m glowlabs.db.schema_check 2>&1 | ForEach-Object { "$_" })
+    $schemaDb = Get-GlowSetting $cfg 'GLOWLABS_DB_NAME' 'glowlabs'
+    $schemaOut = @(& $VenvPython -m glowlabs.db.schema_check --database $schemaDb 2>&1 | ForEach-Object { "$_" })
     $schemaCode = $LASTEXITCODE
     $ErrorActionPreference = 'Stop'
     $schemaText = ($schemaOut -join ' ') -replace '^Schema check: \w+\. ', ''

@@ -12,7 +12,9 @@
     "language": "Idioma",
     "signOut": "Cerrar sesión",
     "signedInAs": "Sesión iniciada como {name}",
-    "budgets": "Presupuestos"
+    "budgets": "Presupuestos",
+    "members": "Miembros",
+    "account": "Cuenta"
   },
   "languages": {
     "en": "English",
@@ -23,7 +25,8 @@
     "email": "Correo electrónico",
     "password": "Contraseña",
     "submit": "Iniciar sesión",
-    "submitting": "Iniciando sesión…"
+    "submitting": "Iniciando sesión…",
+    "passwordChanged": "Tu contraseña se cambió y se cerraron todas las sesiones. Inicia sesión de nuevo con la contraseña nueva."
   },
   "common": {
     "back": "Volver",
@@ -69,7 +72,12 @@
     "actual_amount": "Cargo real",
     "note": "Nota",
     "resolution": "Resolución",
-    "file": "Archivo"
+    "file": "Archivo",
+    "current_password": "Contraseña actual",
+    "new_password": "Contraseña nueva",
+    "repeat_password": "Repite la contraseña",
+    "display_name": "Nombre",
+    "token": "Enlace de invitación"
   },
   "brands": {
     "title": "Marcas",
@@ -183,7 +191,14 @@
     "budget.reservation_released": "Reserva liberada",
     "budget.reservation_reconciliation_required": "Cargo desconocido, pendiente de conciliar",
     "asset.uploaded": "Archivo subido",
-    "asset.downloaded": "Archivo descargado"
+    "asset.downloaded": "Archivo descargado",
+    "member.role_changed": "Rol de miembro cambiado",
+    "member.revoked": "Acceso de miembro revocado",
+    "member.reactivated": "Acceso de miembro restaurado",
+    "invitation.created": "Invitación creada",
+    "invitation.revoked": "Invitación retirada",
+    "invitation.accepted": "Invitación aceptada",
+    "user.password_changed": "Contraseña cambiada"
   },
   "usage": {
     "outcome": "Resultado",
@@ -254,7 +269,22 @@
     "media_type_mismatch": "El contenido del archivo no coincide con su nombre o con el tipo declarado.",
     "storage_path_unsafe": "No se pudo guardar el archivo de forma segura. Avisa al administrador.",
     "asset_file_missing": "Falta el archivo guardado. Avisa al administrador.",
-    "storage_error": "No se pudo guardar el archivo. Inténtalo de nuevo."
+    "storage_error": "No se pudo guardar el archivo. Inténtalo de nuevo.",
+    "member_not_found": "Miembro no encontrado.",
+    "member_change_not_allowed": "Tu rol no permite este cambio a este miembro.",
+    "last_owner": "Una organización debe conservar al menos un propietario activo.",
+    "invitation_role_not_allowed": "Tu rol no permite invitar con este rol.",
+    "already_member": "Esta persona ya es miembro.",
+    "invitation_not_found": "Invitación no encontrada.",
+    "invitation_not_pending": "La invitación ya no está abierta.",
+    "invitation_invalid": "Este enlace de invitación no es válido.",
+    "invitation_used": "Esta invitación ya fue usada.",
+    "invitation_revoked": "Esta invitación fue retirada.",
+    "invitation_expired": "Esta invitación caducó. Pide una nueva.",
+    "invitation_email_mismatch": "Esta invitación es para otra cuenta.",
+    "account_exists": "Ya existe una cuenta con este correo. Inicia sesión para aceptar.",
+    "password_changed_concurrently": "La contraseña se cambió mientras tanto. Inténtalo de nuevo.",
+    "current_password_incorrect": "La contraseña actual no es correcta."
   },
   "validation": {
     "generic": "{field}: el valor no es válido.",
@@ -290,7 +320,11 @@
     "empty_upload": "{field}: el archivo está vacío.",
     "too_large": "{field}: supera el límite de subida.",
     "unsupported_media_type": "{field}: este tipo de archivo no se admite.",
-    "media_type_mismatch": "{field}: el contenido no coincide con el nombre o el tipo."
+    "media_type_mismatch": "{field}: el contenido no coincide con el nombre o el tipo.",
+    "incorrect": "{field}: no es correcta.",
+    "same_as_current": "{field}: debe ser distinta de la contraseña actual.",
+    "mismatch": "{field}: las dos entradas no coinciden.",
+    "password_too_short": "{field}: usa al menos 12 caracteres."
   },
   "goals": {
     "title": "Objetivos",
@@ -386,7 +420,12 @@
     "noActual_settled": "—",
     "new": "Nuevo presupuesto",
     "create": "Crear presupuesto",
-    "providerHelp": "Opcional. Déjalo vacío para cualquier proveedor de la categoría."
+    "providerHelp": "Opcional. Déjalo vacío para cualquier proveedor de la categoría.",
+    "providerIdentity": "Operación en el proveedor",
+    "sentAt": "Enviada al proveedor: {date}",
+    "notSent": "No enviada al proveedor",
+    "legacyIdentity": "Esta reserva es anterior a las identidades por reserva: la identidad es la clave del solicitante y puede no ser única en el proveedor. Compara también la fecha y el importe.",
+    "notVerifiable": "Esta solicitud no se puede volver a verificar automáticamente."
   },
   "budgetCategories": {
     "ai_inference": "Uso de IA (de pago por uso)",
@@ -444,5 +483,71 @@
     "audio/wav": "Audio WAV",
     "application/pdf": "Documento PDF",
     "text/plain": "Texto sin formato"
+  },
+  "roles": {
+    "owner": "Propietario",
+    "admin": "Administrador",
+    "editor": "Editor",
+    "reviewer": "Revisor",
+    "viewer": "Lector"
+  },
+  "memberStatus": {
+    "active": "Activo",
+    "revoked": "Acceso revocado"
+  },
+  "invitationStatus": {
+    "pending": "Pendiente",
+    "accepted": "Aceptada",
+    "revoked": "Retirada",
+    "expired": "Caducada"
+  },
+  "members": {
+    "title": "Miembros",
+    "help": "Las personas con acceso a esta organización y las invitaciones que siguen abiertas.",
+    "list": "Personas",
+    "role": "Rol",
+    "you": "tú",
+    "deactivated": "Cuenta desactivada",
+    "roleOf": "Rol de {email}",
+    "revoke": "Revocar acceso",
+    "revokeOf": "Revocar acceso de {email}",
+    "restore": "Restaurar acceso",
+    "restoreOf": "Restaurar acceso de {email}",
+    "invitations": "Invitaciones",
+    "invitationsHelp": "Invita a alguien con su correo. GlowLabs no envía correos: obtienes un enlace para entregar en persona.",
+    "invite": "Crear invitación",
+    "noInvitations": "Todavía no hay invitaciones.",
+    "expires": "Caduca",
+    "withdraw": "Retirar",
+    "withdrawOf": "Retirar la invitación de {email}",
+    "linkTitle": "Enlace de invitación para {email}",
+    "linkOnce": "Este enlace se muestra una sola vez. No se envió ningún correo: entrégalo en persona a la persona invitada. Si lo pierdes, retira la invitación y crea otra. Quien tenga el enlace puede usarlo hasta que caduque.",
+    "linkLabel": "Enlace de invitación",
+    "copyLink": "Copiar enlace",
+    "copied": "Copiado"
+  },
+  "invite": {
+    "title": "Invitación",
+    "missing": "Esta página necesita un enlace de invitación. Abre el enlace que te dieron.",
+    "askAgain": "Pide un enlace nuevo a quien te invitó.",
+    "summary": "Te invitan a unirte a {organization} como {role}, con el correo",
+    "expires": "Válida hasta {date}",
+    "createAccount": "Elige tu nombre y una contraseña para crear tu cuenta.",
+    "displayName": "Tu nombre",
+    "createSubmit": "Crear cuenta",
+    "registered": "Tu cuenta fue creada. Inicia sesión para continuar.",
+    "goToLogin": "Ir a iniciar sesión",
+    "signInFirst": "Inicia sesión como {email} para aceptar esta invitación.",
+    "signIn": "Iniciar sesión",
+    "wrongAccount": "Esta invitación es para {email}, pero tu sesión es de {current}. Cierra la sesión y entra como {email}.",
+    "accept": "Aceptar invitación"
+  },
+  "account": {
+    "title": "Cuenta",
+    "you": "Tu cuenta",
+    "changePassword": "Cambiar contraseña",
+    "changePasswordHelp": "Después del cambio se cierran todas las sesiones de tu cuenta y vuelves a iniciar sesión.",
+    "passwordHelp": "Al menos 12 caracteres.",
+    "submit": "Cambiar contraseña"
   }
 }

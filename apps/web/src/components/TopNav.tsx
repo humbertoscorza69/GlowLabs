@@ -52,6 +52,14 @@ export function TopNav() {
               {t("nav.budgets")}
             </Link>
           )}
+          {can("member:read") && (
+            <Link href="/members" aria-current={current("/members")}>
+              {t("nav.members")}
+            </Link>
+          )}
+          <Link href="/account" aria-current={current("/account")}>
+            {t("nav.account")}
+          </Link>
         </nav>
       )}
       <div className="topnav-right">
