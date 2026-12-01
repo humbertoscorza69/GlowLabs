@@ -71,6 +71,11 @@ def main() -> None:
     import uvicorn
 
     settings = get_settings()
+    # Refuse to serve against a schema this code does not understand. Read-only,
+    # as the restricted application role; nothing is migrated from here.
+    from glowlabs.db.schema_check import require_compatible
+
+    require_compatible(settings, role="app")
     uvicorn.run(create_app(settings), host=settings.api_host, port=settings.api_port)
 
 

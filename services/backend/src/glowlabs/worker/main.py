@@ -276,7 +276,11 @@ class Worker:
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
-    worker = Worker(get_settings())
+    settings = get_settings()
+    from glowlabs.db.schema_check import require_compatible
+
+    require_compatible(settings, role="worker")
+    worker = Worker(settings)
 
     def request_stop(signum, _frame) -> None:
         logger.info("signal %s received, stopping", signum)

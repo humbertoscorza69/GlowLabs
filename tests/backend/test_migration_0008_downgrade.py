@@ -20,6 +20,7 @@ from glowlabs.db.engine import make_engine
 from glowlabs.db.migrate import MIGRATIONS_DIR, downgrade, upgrade
 from glowlabs.db.provision import provision
 from glowlabs.seed import seed
+from test_migrations import HEAD
 
 DATABASE = "glowlabs_test_downgrade_0008"
 D = Decimal
@@ -143,7 +144,7 @@ def _refused(db, target="0007", blocking=1, still_open=None):
         assert f"({still_open} still open)" in message
     assert "Nothing was changed" in message and "Rolling back migration 0008" in message
     assert db.state() == before
-    assert before["revision"] == [("0008",)]
+    assert before["revision"] == [(HEAD,)]
     return before
 
 
@@ -223,7 +224,7 @@ def test_downgrade_with_v1_only_data_gives_a_valid_0007_and_upgrades_again(db):
     at_0007 = db.state()["reservations"]
 
     upgrade(db.settings, DATABASE, "head")
-    assert db.state()["revision"] == [("0008",)] and db.state()["reservations"] == at_0007
+    assert db.state()["revision"] == [(HEAD,)] and db.state()["reservations"] == at_0007
     assert db.format_check() == before["constraints"][[c[0] for c in before["constraints"]].index(
         "reservation_fingerprint_format")][1:]
     db.v2("after-reupgrade-0001", "settled")
@@ -234,7 +235,7 @@ def test_downgrade_without_reservations_works_and_upgrades_again(db):
     assert db.state()["revision"] == [("0007",)]
     assert db.format_check() == (True, "CHECK ((request_fingerprint ~ '^v1:[0-9a-f]{64}$'::text))")
     upgrade(db.settings, DATABASE, "head")
-    assert db.state()["revision"] == [("0008",)]
+    assert db.state()["revision"] == [(HEAD,)]
     db.v2("fresh-0001", "reserved")
 
 
@@ -271,7 +272,7 @@ def test_downgrade_waits_for_a_reservation_being_inserted(db, insert_commits):
     assert not thread.is_alive()
 
     if insert_commits:  # the row exists: refused, nothing changed
-        assert outcome == {"result": "refused"} and db.state()["revision"] == [("0008",)]
+        assert outcome == {"result": "refused"} and db.state()["revision"] == [(HEAD,)]
         assert db.scalar("SELECT count(*) FROM budget_reservations") == 1
     else:  # the row never existed: the downgrade went through
         assert outcome == {"result": "done"} and db.state()["revision"] == [("0007",)]
@@ -285,6 +286,9 @@ def test_no_v2_reservation_can_slip_in_while_the_downgrade_runs(db):
     migration = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(migration)
     outcome: dict = {}
+    # This test applies the 0008 downgrade script by hand, so the database
+    # must really be at 0008 first (later migrations moved the head).
+    downgrade(db.settings, DATABASE, "0008")
 
     def insert_v2():
         try:
@@ -331,7 +335,7 @@ def test_command_line_downgrade_needs_an_explicit_revision(db, monkeypatch, caps
     monkeypatch.setattr("sys.argv", ["migrate", "--database", DATABASE, "--downgrade", "0007"])
     with pytest.raises(psycopg.errors.ObjectNotInPrerequisiteState):
         migrate.main()
-    assert db.state()["revision"] == [("0008",)] and db.status(row["id"]) == "reserved"
+    assert db.state()["revision"] == [(HEAD,)] and db.status(row["id"]) == "reserved"
 
     db.reset()
     migrate.main()
@@ -339,4 +343,4 @@ def test_command_line_downgrade_needs_an_explicit_revision(db, monkeypatch, caps
     assert "was downgraded to 0007" in capsys.readouterr().out
     monkeypatch.setattr("sys.argv", ["migrate", "--database", DATABASE])  # the default never downgrades
     migrate.main()
-    assert db.state()["revision"] == [("0008",)]
+    assert db.state()["revision"] == [(HEAD,)]

@@ -14,6 +14,7 @@ import pytest
 from sqlalchemy import create_engine, text
 
 from conftest import TEST_DB, submit
+from test_migrations import HEAD
 from glowlabs.config import REPO_ROOT
 from glowlabs.db.engine import make_engine, tenant_tx
 from glowlabs.storage import cleanup
@@ -97,7 +98,7 @@ def test_export_and_restore_roundtrip_with_verification(populated, ids, settings
     out = tmp_path / "export"
     manifest = export(settings, out, TEST_DB)
     assert (manifest["format"], manifest["version"], manifest["asset_count"]) == ("glowlabs.export", 1, 3)
-    assert manifest["schema_revision"] == "0008"
+    assert manifest["schema_revision"] == HEAD
     assert manifest["asset_bytes"] == 2 * len(PNG) + len(TEXT)
     assert verify_export(out)["assets"] == manifest["assets"]
     assert not (tmp_path / "export.partial").exists()
@@ -108,7 +109,7 @@ def test_export_and_restore_roundtrip_with_verification(populated, ids, settings
 
     target_storage = tmp_path / "restored-storage"
     report = restore(settings, out, RESTORE_DB, target_storage)
-    assert (report["assets_verified"], report["schema_revision"]) == (3, "0008")
+    assert (report["assets_verified"], report["schema_revision"]) == (3, HEAD)
 
     restored_owner = create_engine(settings.db_url("migrator", RESTORE_DB))
     restored_app = make_engine(settings, "app", RESTORE_DB)

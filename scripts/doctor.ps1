@@ -118,6 +118,20 @@ foreach ($name in $ports.Keys) {
     if ($exposed.Count) { Add-Check "$name port $($ports[$name])" 'FAIL' "listening on $addresses (not loopback only)" }
     else { Add-Check "$name port $($ports[$name])" 'OK' "listening on $addresses" }
 }
+# Schema revision (read-only; only when the database is already running) --------
+if (-not (Test-PortListening $ports['Database'])) {
+    Add-Check 'Database schema' 'INFO' 'database not running; not checked (scripts\db.ps1 start, then run this again)'
+} elseif (-not (Test-Path $VenvPython)) {
+    Add-Check 'Database schema' 'INFO' 'not checked: project Python missing'
+} else {
+    $ErrorActionPreference = 'Continue'
+    $schemaOut = @(& $VenvPython -m glowlabs.db.schema_check 2>&1 | ForEach-Object { "$_" })
+    $schemaCode = $LASTEXITCODE
+    $ErrorActionPreference = 'Stop'
+    $schemaText = ($schemaOut -join ' ') -replace '^Schema check: \w+\. ', ''
+    if ($schemaCode -eq 0) { Add-Check 'Database schema' 'OK' $schemaText }
+    else { Add-Check 'Database schema' 'FAIL' $schemaText }
+}
 $drive = Get-PSDrive -Name $RepoRoot.Substring(0, 1)
 $freeGb = [math]::Round($drive.Free / 1GB, 1)
 $diskStatus = 'OK'

@@ -6,6 +6,12 @@ downgrade to succeed and the release to work afterwards, is commit 2fc849b in
 Git history. This version asserts
 instead that the downgrade is refused atomically and that the reservation
 still completes its normal lifecycle at revision 0008.
+
+Changed again on 2026-12-01 (session 2026-12-01-02), two lines only: the probe
+compared the revision with the literal "0008", which was the schema head when
+it was written. Later migrations (0009, 0010) moved the head, so it now
+compares with the revision it read before the attempt. The refusal, atomicity
+and lifecycle assertions are as accepted at b2cd3dc.
 """
 import sys
 from pathlib import Path
@@ -44,7 +50,8 @@ def test_downgrade_is_refused_and_open_v2_reservation_can_still_close(
     row, _ = reserve(app_engine, ids["org_a"], "downgrade-review-1")
     assert row["request_fingerprint"].startswith("v2:")
     before = _schema_and_data(owner_engine)
-    assert before[0] == [("0008",)]
+    head = before[0]
+    assert len(head) == 1 and head[0][0] >= "0008"
     try:
         with pytest.raises(psycopg.errors.ObjectNotInPrerequisiteState) as refusal:
             command.downgrade(alembic_config(settings, conftest.TEST_DB), "0007")
@@ -59,6 +66,6 @@ def test_downgrade_is_refused_and_open_v2_reservation_can_still_close(
         # A closed v2 reservation still blocks the downgrade.
         with pytest.raises(psycopg.errors.ObjectNotInPrerequisiteState):
             command.downgrade(alembic_config(settings, conftest.TEST_DB), "0007")
-        assert _schema_and_data(owner_engine)[0] == [("0008",)]
+        assert _schema_and_data(owner_engine)[0] == head
     finally:
         upgrade(settings, conftest.TEST_DB, "head")

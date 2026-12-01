@@ -71,6 +71,14 @@ function Wait-Http {
 if ($Migrate) { & "$PSScriptRoot\migrate.ps1" }
 if ($Seed) { Invoke-Native $VenvPython @('-m', 'glowlabs.seed') }
 
+# The code and the database schema must match. This only reads the revision
+# (as the restricted application role); it never migrates. -Migrate above is
+# the explicit way to apply migrations.
+& $VenvPython -m glowlabs.db.schema_check
+if ($LASTEXITCODE -ne 0) {
+    throw "The database schema does not match this code (see the message above). Nothing was started. To apply migrations after a backup: scripts\backup.ps1, then scripts\start.ps1 -Migrate."
+}
+
 # 2. API and worker (project venv; never the Hermes Python)
 Start-Service-Process 'api' $VenvPython '-m glowlabs.api.app' $BackendDir $apiPort
 Start-Service-Process 'worker' $VenvPython '-m glowlabs.worker.main' $BackendDir 0
