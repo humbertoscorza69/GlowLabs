@@ -71,7 +71,19 @@ try {
         Write-Host "The demo stack is still running: http://$($cfg['GLOWLABS_WEB_HOST']):$($cfg['GLOWLABS_WEB_PORT'])"
         Write-Host 'Fixture users: owner@aurora.test, editor@aurora.test, viewer@aurora.test, owner@boreal.test'
         Write-Host 'Password: (Select-String GLOWLABS_SEED_PASSWORD .env).Line'
-        Write-Host 'Stop it with scripts\stop.ps1 in a PowerShell window with the same GLOWLABS_TEST_OVERRIDES, or close this session and run scripts\stop.ps1.'
+        # This script restores the caller's overrides when it returns, so a bare
+        # scripts\stop.ps1 would use the engine and port of .env, which need
+        # not be the ones this demo runs on. Print a command that names both.
+        $stopOverrides = "GLOWLABS_DB_ENGINE=$(Get-GlowSetting $cfg 'GLOWLABS_DB_ENGINE' 'portable');GLOWLABS_DB_PORT=$dbPort"
+        $stopCommand = 'scripts\stop.ps1'
+        if ($databaseWasRunning) { $stopCommand += ' -KeepDatabase' }
+        Write-Host ''
+        Write-Host 'To stop this demo (web, API, worker and its database), run this one line from the repository root, in any PowerShell window:'
+        Write-Host ''
+        Write-Host "  `$o = `$env:GLOWLABS_TEST_OVERRIDES; `$env:GLOWLABS_TEST_OVERRIDES = '$stopOverrides'; $stopCommand; `$env:GLOWLABS_TEST_OVERRIDES = `$o"
+        Write-Host ''
+        if ($databaseWasRunning) { Write-Host 'The database server was already running before the demo, so that line leaves it running.' }
+        Write-Host 'It names the engine and port this demo uses, and puts your own setting back afterwards. Data and volumes are kept.'
     } elseif ($started) {
         if ($databaseWasRunning) { & "$PSScriptRoot\stop.ps1" -KeepDatabase } else { & "$PSScriptRoot\stop.ps1" }
     } elseif (-not $databaseWasRunning -and (Test-PortListening ([int](Get-GlowSetting (Read-GlowEnv) 'GLOWLABS_DB_PORT' '55432')))) {

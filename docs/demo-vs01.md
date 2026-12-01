@@ -33,8 +33,49 @@ To click through it yourself afterwards, keep the stack running:
 scripts\demo.ps1 -KeepRunning
 ```
 
-Then open <http://127.0.0.1:3100> and stop with `scripts\stop.ps1` when
-done. On the Docker Compose database: `scripts\demo.ps1 -Engine docker`.
+Then open <http://127.0.0.1:3100>. On the Docker Compose database:
+`scripts\demo.ps1 -Engine docker` (with or without `-KeepRunning`).
+
+### Stopping a demo left running
+
+`demo.ps1` puts your PowerShell window's settings back when it returns, so a
+bare `scripts\stop.ps1` uses the engine and port of `.env`. If the demo ran
+on another engine or port, that would stop the web, API and worker but leave
+the demo's database running. **Use the line the script prints**: it names
+the engine and port the demo runs on and restores your own setting
+afterwards. It works from any PowerShell window opened in the repository
+root. It has this form (the script prints the real values):
+
+Compose demo, database port 65432:
+
+```powershell
+$o = $env:GLOWLABS_TEST_OVERRIDES; $env:GLOWLABS_TEST_OVERRIDES = 'GLOWLABS_DB_ENGINE=docker;GLOWLABS_DB_PORT=65432'; scripts\stop.ps1; $env:GLOWLABS_TEST_OVERRIDES = $o
+```
+
+Portable demo, database port 65432:
+
+```powershell
+$o = $env:GLOWLABS_TEST_OVERRIDES; $env:GLOWLABS_TEST_OVERRIDES = 'GLOWLABS_DB_ENGINE=portable;GLOWLABS_DB_PORT=65432'; scripts\stop.ps1; $env:GLOWLABS_TEST_OVERRIDES = $o
+```
+
+With the configured port the last part reads `GLOWLABS_DB_PORT=55432`. If a
+database server was already running before the demo started, the printed
+line ends in `scripts\stop.ps1 -KeepDatabase` and leaves that server running.
+
+Check that everything stopped:
+
+```powershell
+scripts\doctor.ps1
+```
+
+The three port lines must say `free (service not running)` (or, while
+Windows reserves the configured database port, the reserved-port message for
+it). For Compose, `docker ps -a` shows `glowlabs-db-1` as `Exited` and
+`docker volume ls` still lists `glowlabs_glowlabs-pgdata`: stopping never
+removes data.
+
+Without `-KeepRunning` nothing of this is needed: the script stops what it
+started itself, and leaves a database server alone if it was already running.
 
 The demo database is `glowlabs_demo` (dropped and rebuilt on every run), its
 files are in `.run\demo-storage`.
