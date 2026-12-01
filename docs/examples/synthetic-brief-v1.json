@@ -1,0 +1,176 @@
+{
+  "_comment": "SYNTHETIC EXAMPLE. Hand-written fixture for review of the evidence-to-brief format. No account, Reel, number or trend in this file is real; nothing was collected from Instagram or any provider; no AI wrote it and the fake provider did not generate it. It is not a trend report.",
+  "schema_version": "evidence_brief_fixture.v1",
+  "synthetic": true,
+  "generated_by": "hand-written fixture (docs/examples), not a job output",
+  "brand": {
+    "organization": "aurora-studio",
+    "slug": "cafe-lumen",
+    "name": "Café Lumen",
+    "industry": "Specialty coffee",
+    "synthetic": true
+  },
+  "goal": {
+    "name": "Saturday tasting bookings",
+    "goal_type": "sales",
+    "metric": "custom",
+    "metric_label": "Tasting bookings per month",
+    "data_source": "manual",
+    "unit": "count",
+    "currency": null,
+    "direction": "increase",
+    "baseline_value": "12",
+    "baseline_null_reason": null,
+    "target_value": "20",
+    "starts_on": "2027-01-01",
+    "due_on": "2027-03-31",
+    "status": "active",
+    "evidence_source_note": "Counted by hand from the café's booking sheet. Instagram engagement is never counted as a booking."
+  },
+  "collection": {
+    "provider": "none (synthetic fixture)",
+    "collected_at": "2026-12-01T09:00:00Z",
+    "collections_available": 1,
+    "note": "One collection only: growth over time (velocity) cannot be computed, so no Reel can be called a fresh trend."
+  },
+  "reference_accounts": [
+    {"ref": "account_a", "label": "Reference account A (synthetic)", "recent_reels_sampled": 12, "median_views": 10000, "median_null_reason": null},
+    {"ref": "account_b", "label": "Reference account B (synthetic)", "recent_reels_sampled": 10, "median_views": 4000, "median_null_reason": null},
+    {"ref": "account_c", "label": "Reference account C (synthetic)", "recent_reels_sampled": 2, "median_views": null, "median_null_reason": "insufficient_sample"}
+  ],
+  "observations": [
+    {
+      "id": "obs-1", "account": "account_a", "source_url": null, "source_url_null_reason": "synthetic_fixture",
+      "posted_at": "2026-11-20T17:30:00Z", "duration_seconds": 24,
+      "opening": "Close-up of hands pouring a filter coffee; no speech in the first 2 seconds",
+      "format": "process_closeup",
+      "metrics": {"views": 21000, "likes": 1300, "comments": 42, "saves": null, "shares": null},
+      "metric_null_reasons": {"saves": "not_available_from_source", "shares": "not_available_from_source"},
+      "relative_performance": {"views_vs_account_median": 2.1, "null_reason": null}
+    },
+    {
+      "id": "obs-2", "account": "account_a", "source_url": null, "source_url_null_reason": "synthetic_fixture",
+      "posted_at": "2026-11-14T10:05:00Z", "duration_seconds": 41,
+      "opening": "Owner talking to camera about the weekend menu",
+      "format": "talking_head",
+      "metrics": {"views": 7000, "likes": 310, "comments": 9, "saves": null, "shares": null},
+      "metric_null_reasons": {"saves": "not_available_from_source", "shares": "not_available_from_source"},
+      "relative_performance": {"views_vs_account_median": 0.7, "null_reason": null}
+    },
+    {
+      "id": "obs-3", "account": "account_b", "source_url": null, "source_url_null_reason": "synthetic_fixture",
+      "posted_at": "2026-11-22T08:15:00Z", "duration_seconds": 19,
+      "opening": "Close-up of latte art being poured, text overlay: 'Would you try this at home?'",
+      "format": "process_closeup",
+      "metrics": {"views": 7200, "likes": 520, "comments": 31, "saves": null, "shares": null},
+      "metric_null_reasons": {"saves": "not_available_from_source", "shares": "not_available_from_source"},
+      "relative_performance": {"views_vs_account_median": 1.8, "null_reason": null}
+    },
+    {
+      "id": "obs-4", "account": "account_b", "source_url": null, "source_url_null_reason": "synthetic_fixture",
+      "posted_at": "2026-11-09T12:40:00Z", "duration_seconds": 37,
+      "opening": "Barista introducing a new bean, speaking to camera",
+      "format": "talking_head",
+      "metrics": {"views": 3600, "likes": null, "comments": 12, "saves": null, "shares": null},
+      "metric_null_reasons": {"likes": "hidden_by_account", "saves": "not_available_from_source", "shares": "not_available_from_source"},
+      "relative_performance": {"views_vs_account_median": 0.9, "null_reason": null}
+    },
+    {
+      "id": "obs-5", "account": "account_c", "source_url": null, "source_url_null_reason": "synthetic_fixture",
+      "posted_at": "2026-11-25T19:00:00Z", "duration_seconds": 15,
+      "opening": "Fast cuts of a crowded café with a popular audio track",
+      "format": "montage",
+      "metrics": {"views": 52000, "likes": 2900, "comments": 64, "saves": null, "shares": null},
+      "metric_null_reasons": {"saves": "not_available_from_source", "shares": "not_available_from_source"},
+      "relative_performance": {"views_vs_account_median": null, "null_reason": "insufficient_sample"}
+    },
+    {
+      "id": "obs-6", "account": "account_a", "source_url": null, "source_url_null_reason": "synthetic_fixture",
+      "posted_at": "2026-11-27T16:45:00Z", "duration_seconds": 22,
+      "opening": "Close-up of beans dropping into a grinder, then the first pour",
+      "format": "process_closeup",
+      "metrics": {"views": 16000, "likes": 980, "comments": 27, "saves": null, "shares": null},
+      "metric_null_reasons": {"saves": "not_available_from_source", "shares": "not_available_from_source"},
+      "relative_performance": {"views_vs_account_median": 1.6, "null_reason": null}
+    }
+  ],
+  "analysis": {
+    "observed": [
+      {"id": "fact-1", "statement": "The three Reels that open with a process close-up have 1.6, 1.8 and 2.1 times their own account's median views.", "based_on": ["obs-1", "obs-3", "obs-6"]},
+      {"id": "fact-2", "statement": "The two Reels that open with a person talking to camera have 0.7 and 0.9 times their own account's median views.", "based_on": ["obs-2", "obs-4"]},
+      {"id": "fact-3", "statement": "The Reel with the most views in absolute terms (52,000) cannot be compared with its account's usual performance: only two Reels of that account were sampled.", "based_on": ["obs-5"]},
+      {"id": "fact-4", "statement": "The process close-up Reels are shorter (19 to 24 seconds) than the talking-to-camera ones (37 and 41 seconds).", "based_on": ["obs-1", "obs-2", "obs-3", "obs-4", "obs-6"]}
+    ],
+    "hypotheses": [
+      {
+        "id": "hyp-1", "label": "HYPOTHESIS",
+        "statement": "In this niche, opening on the coffee being made (not on a person talking) may hold attention better in the first seconds.",
+        "supported_by": ["fact-1", "fact-2"],
+        "confidence": "low",
+        "why_it_may_be_wrong": ["Five Reels from two accounts is a very small sample.", "Length differs between the two groups (fact-4), so the opening and the length cannot be told apart.", "Posting time, audio and topic were not controlled."]
+      },
+      {
+        "id": "hyp-2", "label": "HYPOTHESIS",
+        "statement": "Shorter Reels (under 25 seconds) may be watched to the end more often.",
+        "supported_by": ["fact-4"],
+        "confidence": "low",
+        "why_it_may_be_wrong": ["No retention data exists in this evidence; this is inferred from views only."]
+      }
+    ],
+    "missing_evidence": [
+      "Retention (how long people watched): not available, so 'holds attention' is not measured anywhere here.",
+      "Saves and shares: not available from the source for any Reel.",
+      "A second collection: without it, growth and freshness cannot be computed.",
+      "Any link between reference Reels and bookings: none exists. Views of other accounts say nothing about Café Lumen's bookings.",
+      "Café Lumen's own Reels: none are in this evidence, so there is no own baseline for views."
+    ],
+    "not_claimed": [
+      "That a process close-up causes more views.",
+      "That more views lead to more bookings.",
+      "That any of these Reels is a current trend."
+    ]
+  },
+  "brief": {
+    "from_insight": "hyp-1",
+    "status": "draft_for_human_review",
+    "working_title": "The Saturday tasting, from the first pour",
+    "hook": {
+      "seconds": "0-2",
+      "visual": "Close-up: hot water hits the coffee bed, bloom rising. No speech.",
+      "text_overlay": "Three coffees. One Saturday morning."
+    },
+    "beats": [
+      {"order": 1, "seconds": "0-2", "what": "Hook: the first pour, close up."},
+      {"order": 2, "seconds": "2-8", "what": "Three cups lined up on the tasting table; a hand turns each label to camera."},
+      {"order": 3, "seconds": "8-15", "what": "Two guests tasting; one short natural reaction, no scripted line."},
+      {"order": 4, "seconds": "15-20", "what": "The barista says one sentence to camera: what you learn in 45 minutes."},
+      {"order": 5, "seconds": "20-23", "what": "Call to action on screen and spoken."}
+    ],
+    "suggested_shots": [
+      "Macro of the bloom during the pour (natural window light, 50 fps for a slight slow motion).",
+      "Top-down of the three cups and tasting cards.",
+      "Over-the-shoulder of a guest smelling the cup.",
+      "Medium shot of the barista behind the bar for the single spoken line.",
+      "Static shot of the booking card on the counter for the end frame."
+    ],
+    "cta": {
+      "spoken": "Saturday tastings are open. Book your seat with the link in our profile.",
+      "on_screen": "Book a Saturday tasting: link in profile",
+      "destination": "The café's existing booking page (to be confirmed by the brand)."
+    },
+    "evaluation": {
+      "primary": {
+        "metric": "Tasting bookings per month (the brand goal above)",
+        "source": "The booking sheet, counted by hand",
+        "method": "Count bookings made in the 14 days after posting and compare with the 14 days before; ask each guest at booking how they heard about the tasting.",
+        "success_threshold": "At least 4 more bookings than in the 14 days before, with at least 2 guests naming Instagram."
+      },
+      "diagnostics": [
+        "Views relative to Café Lumen's own median, once at least 5 own Reels have been measured.",
+        "Link clicks from the profile in the same 14 days, if the brand can read them."
+      ],
+      "what_does_not_count": "Likes, comments and views are diagnostics only. They are never reported as bookings.",
+      "tests_hypothesis": "hyp-1 is not proven by one Reel. If the result is good, repeat with a talking-to-camera opening on the same topic to compare."
+    }
+  }
+}

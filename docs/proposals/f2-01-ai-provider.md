@@ -1,7 +1,10 @@
 # F2-01 proposal — AI provider interface and deterministic fake
 
-Status: **proposal, version 2, ready for implementation review. Nothing is
-implemented.** Version 1 (session 2026-12-01-04) and its review against the
+Status: **implemented offline in session 2026-12-02-01, awaiting review**,
+under a narrow owner exception for synthetic inputs and the fake provider
+(ADR-026). What was built, and where it differs from this text (the retry
+rule above all), is in [docs/providers.md](../providers.md). The text below
+is the version 2 proposal as reviewed, kept for reference. Version 1 (session 2026-12-01-04) and its review against the
 code (session -05, gaps G1 to G13) are folded into this text; the gap
 numbers are kept as cross-references. Fixtures:
 [f2-01-fixtures.json](f2-01-fixtures.json). Decision record: ADR-025.
