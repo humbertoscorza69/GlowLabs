@@ -18,6 +18,7 @@ from glowlabs.api import (
     routes_budgets,
     routes_goals,
     routes_jobs,
+    routes_members,
 )
 from glowlabs.api.errors import install_error_handlers
 from glowlabs.api.schemas_out import Health
@@ -49,6 +50,7 @@ def create_app(settings: Settings | None = None, engine: Engine | None = None) -
     app.state.engine = engine
     app.state.store = LocalAssetStore(settings.storage_path)
     app.state.login_throttle = routes_auth.LoginThrottle()
+    app.state.password_throttle = routes_auth.LoginThrottle()
 
     install_error_handlers(app)
     app.include_router(routes_auth.router)
@@ -57,6 +59,8 @@ def create_app(settings: Settings | None = None, engine: Engine | None = None) -
     app.include_router(routes_jobs.router)
     app.include_router(routes_budgets.router)
     app.include_router(routes_assets.router)
+    app.include_router(routes_members.router)
+    app.include_router(routes_members.public_router)
 
     @app.get("/api/v1/health", tags=["system"], response_model=Health)
     def health() -> dict:

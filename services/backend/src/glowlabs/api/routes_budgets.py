@@ -94,9 +94,23 @@ class ReservationOut(BaseModel):
     job_id: UUID | None
     description: str | None
     status: ReservationStatus
+    # The one identity the provider was (or would have been) given for this
+    # operation: what to search for in the provider's own records. Assigned by
+    # the database, never changed, never inferred.
+    provider_operation_id: str
+    # reservation_v1: unique to this reservation in the whole installation.
+    # legacy_operation_key: written before migration 0007; the identity is the
+    # caller's key, which another organization may have used as well.
+    provider_identity_scheme: Literal["reservation_v1", "legacy_operation_key"]
+    # Version of the stored request fingerprint; null for a legacy reservation,
+    # whose request was never recorded.
+    request_fingerprint_version: Literal["v1", "v2"] | None
     currency: str
     amount_reserved: Decimal
+    # Null means unknown or not charged (see status and resolution_reason),
+    # never zero.
     actual_amount: Decimal | None
+    # Null: the operation was never handed to the provider.
     dispatched_at: datetime | None
     resolution_reason: str | None
     resolution_note: str | None
@@ -129,6 +143,13 @@ class LedgerList(BaseModel):
 def _budget_out(ctx: OrgContext, row) -> dict:
     data = {**dict(row), **service.summary(ctx.conn, row["id"])}
     data["over_limit"] = data["available"] < 0
+    return data
+
+
+def _reservation_out(row) -> dict:
+    data = dict(row)
+    fingerprint = data.get("request_fingerprint")
+    data["request_fingerprint_version"] = fingerprint.split(":", 1)[0] if fingerprint else None
     return data
 
 
@@ -220,7 +241,7 @@ def list_reservations(
         ),
         {"id": budget_id, "limit": limit},
     ).mappings().all()
-    return {"items": [dict(r) for r in rows]}
+    return {"items": [_reservation_out(r) for r in rows]}
 
 
 @router.get("/budgets/{budget_id}/ledger", response_model=LedgerList)
@@ -257,7 +278,8 @@ def resolve_reservation(
                        "Only a reservation awaiting reconciliation can be resolved.")
     actor = Actor(label=ctx.email, user_id=ctx.user_id)
     if body.resolution == "settled":
-        return service.settle(ctx.conn, reservation_id, body.actual_amount, actor, note=body.note)
-    return service.release(
+        return _reservation_out(
+            service.settle(ctx.conn, reservation_id, body.actual_amount, actor, note=body.note))
+    return _reservation_out(service.release(
         ctx.conn, reservation_id, "confirmed_no_charge", actor, confirmed_no_charge=True, note=body.note
-    )
+    ))

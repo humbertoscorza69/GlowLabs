@@ -12,11 +12,12 @@ from sqlalchemy import Connection, text
 
 from glowlabs.api.deps import SESSION_COOKIE, AuthContext, DbConn, check_origin, require_session
 from glowlabs.api.errors import ApiError
-from glowlabs.api.schemas import LoginRequest
+from glowlabs.api.schemas import LoginRequest, PasswordChange
 from glowlabs.db.engine import set_context
 from glowlabs.api.schemas_out import LogoutAllResult, MeOut, Ok
+from glowlabs.domain import accounts
 from glowlabs.domain.permissions import permissions_for
-from glowlabs.security import new_token, token_digest, verify_password
+from glowlabs.security import hash_password, new_token, token_digest, verify_password
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 
@@ -60,7 +61,7 @@ def _me_payload(conn: Connection, auth_user_id, csrf_token: str) -> dict:
         text(
             "SELECT m.organization_id, o.name AS organization_name, o.slug AS organization_slug,"
             " m.role FROM memberships m JOIN organizations o ON o.id = m.organization_id"
-            " WHERE m.user_id = :u ORDER BY o.name"
+            " WHERE m.user_id = :u AND m.status = 'active' ORDER BY o.name"
         ),
         {"u": auth_user_id},
     ).mappings().all()
@@ -138,5 +139,42 @@ def logout_all(response: Response, auth: AuthContext = Depends(require_session))
         text("UPDATE sessions SET revoked_at = now() WHERE user_id = :u AND revoked_at IS NULL"),
         {"u": auth.user_id},
     ).rowcount
+    response.delete_cookie(SESSION_COOKIE, path="/")
+    return {"ok": True, "revoked_sessions": revoked}
+
+
+@router.post("/password", response_model=LogoutAllResult)
+def change_password(
+    body: PasswordChange,
+    request: Request,
+    response: Response,
+    auth: AuthContext = Depends(require_session),
+) -> dict:
+    """Change the signed-in user's own password. Needs the current password;
+    on success every session of the user ends, this one included."""
+    throttle: LoginThrottle = request.app.state.password_throttle
+    key = str(auth.user_id)
+    if throttle.blocked(key):
+        raise ApiError(429, "too_many_attempts", "Too many failed attempts.", retryable=True)
+    # Own row only: RLS shows a user nothing but itself.
+    current_hash = auth.conn.execute(
+        text("SELECT password_hash FROM users WHERE id = :u"), {"u": auth.user_id}
+    ).scalar_one()
+    if not verify_password(current_hash, body.current_password):
+        throttle.record_failure(key)
+        raise ApiError(
+            403, "current_password_incorrect", "The current password is not correct.",
+            details=[{"field": "current_password", "code": "incorrect"}],
+        )
+    throttle.reset(key)
+    if body.new_password == body.current_password:
+        raise ApiError(
+            422, "validation_error", "Request validation failed.",
+            details=[{"field": "new_password", "code": "same_as_current"}],
+        )
+    revoked = accounts.call(
+        auth.conn, "SELECT auth_change_own_password(:old, :new) AS revoked",
+        {"old": current_hash, "new": hash_password(body.new_password)},
+    )[0]["revoked"]
     response.delete_cookie(SESSION_COOKIE, path="/")
     return {"ok": True, "revoked_sessions": revoked}

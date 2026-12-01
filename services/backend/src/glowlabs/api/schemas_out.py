@@ -145,6 +145,67 @@ class UsageEventList(BaseModel):
     items: list[UsageEventOut]
 
 
+Role = Literal["owner", "admin", "editor", "reviewer", "viewer"]
+
+
+class MemberOut(BaseModel):
+    user_id: UUID
+    email: str
+    display_name: str
+    role: Role
+    status: Literal["active", "revoked"]
+    # False when the account itself was deactivated (not a membership matter).
+    user_active: bool
+    is_self: bool
+    # Roles the caller may give this member; empty when the caller may not
+    # change this member at all (the server enforces it either way).
+    assignable_roles: list[Role]
+    created_at: datetime
+    updated_at: datetime | None
+
+
+class MemberList(BaseModel):
+    items: list[MemberOut]
+    # Roles the caller may invite a new person with.
+    invitable_roles: list[Role]
+
+
+class InvitationOut(BaseModel):
+    id: UUID
+    email: str
+    role: Role
+    # "expired" is a pending invitation past its expiry time.
+    status: Literal["pending", "accepted", "revoked", "expired"]
+    expires_at: datetime
+    created_at: datetime
+    accepted_at: datetime | None
+    revoked_at: datetime | None
+
+
+class InvitationCreated(InvitationOut):
+    # Shown once, for manual delivery. Only its digest is stored.
+    token: str
+
+
+class InvitationList(BaseModel):
+    items: list[InvitationOut]
+
+
+class InvitationPreview(BaseModel):
+    organization_name: str
+    email: str
+    role: Role
+    expires_at: datetime
+    # True: sign in with that account to accept. False: create the account.
+    account_exists: bool
+
+
+class InvitationAccepted(BaseModel):
+    ok: bool
+    organization_id: UUID
+    role: Role
+
+
 class Ok(BaseModel):
     ok: bool
 

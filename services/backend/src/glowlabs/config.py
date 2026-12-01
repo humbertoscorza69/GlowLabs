@@ -46,6 +46,9 @@ class Settings(BaseSettings):
     job_retry_base_seconds: float = 2.0
     snapshot_step_delay_ms: int = 0
 
+    # How long an invitation link stays usable (1 hour to 30 days).
+    invitation_ttl_hours: int = 72
+
     seed_password: str = ""
 
     # Asset storage. Relative paths are resolved from the repository root.
@@ -59,6 +62,13 @@ class Settings(BaseSettings):
         # authorized change (remote access is out of scope for VS-01).
         if value not in LOOPBACK_HOSTS:
             raise ValueError("GLOWLABS_API_HOST must be a loopback address")
+        return value
+
+    @field_validator("invitation_ttl_hours")
+    @classmethod
+    def _ttl_range(cls, value: int) -> int:
+        if not 1 <= value <= 720:
+            raise ValueError("GLOWLABS_INVITATION_TTL_HOURS must be between 1 and 720")
         return value
 
     @field_validator("upload_max_bytes")

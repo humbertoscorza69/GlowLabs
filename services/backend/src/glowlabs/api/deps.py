@@ -113,7 +113,10 @@ def require_org(org_id: UUID, auth: AuthContext = Depends(require_session)) -> O
     """Verify membership server-side, then enter the tenant context. A non-member
     gets the same 404 as for an organization that does not exist."""
     role = auth.conn.execute(
-        text("SELECT role FROM memberships WHERE organization_id = :o AND user_id = :u"),
+        # Checked on every request: a revoked membership ends access at once,
+        # whatever sessions the user still holds.
+        text("SELECT role FROM memberships WHERE organization_id = :o AND user_id = :u"
+             " AND status = 'active'"),
         {"o": org_id, "u": auth.user_id},
     ).scalar()
     if role is None:

@@ -19,6 +19,10 @@ PERMISSIONS: dict[str, frozenset[str]] = {
     "usage:read": frozenset({"owner", "admin"}),
     "budget:read": frozenset({"owner", "admin"}),
     "budget:write": frozenset({"owner", "admin"}),
+    # Members and invitations. Which member an administrator may change, and
+    # to which role, is narrower than this: see glowlabs.domain.accounts.
+    "member:read": frozenset({"owner", "admin"}),
+    "member:manage": frozenset({"owner", "admin"}),
 }
 
 

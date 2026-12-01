@@ -6,12 +6,12 @@ from sqlalchemy import create_engine, text
 from glowlabs.db.migrate import alembic_config, upgrade
 from glowlabs.db.provision import provision
 
-HEAD = "0009"
+HEAD = "0010"
 
 EXPECTED_TABLES = {
     "users", "sessions", "organizations", "memberships", "brands",
     "jobs", "job_results", "audit_events", "usage_events", "alembic_version", "brand_goals",
-    "budgets", "budget_reservations", "budget_ledger", "assets",
+    "budgets", "budget_reservations", "budget_ledger", "assets", "invitations",
 }
 
 

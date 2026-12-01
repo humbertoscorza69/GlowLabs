@@ -23,6 +23,38 @@ class LoginRequest(_Strict):
     password: str = Field(min_length=1, max_length=1024)
 
 
+# Like the login form, these models strip surrounding whitespace from every
+# string, passwords included: a password is stored the way login will read it.
+_Password = Annotated[str, Field(min_length=12, max_length=1024)]
+Role = Literal["owner", "admin", "editor", "reviewer", "viewer"]
+_Token = Annotated[str, Field(min_length=20, max_length=200)]
+
+
+class PasswordChange(_Strict):
+    current_password: str = Field(min_length=1, max_length=1024)
+    new_password: _Password
+
+
+class MemberUpdate(_Strict):
+    role: Role | None = None
+    status: Literal["active", "revoked"] | None = None
+
+
+class InvitationCreate(_Strict):
+    email: str = Field(min_length=3, max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    role: Role
+
+
+class InvitationToken(_Strict):
+    token: _Token
+
+
+class InvitationRegister(_Strict):
+    token: _Token
+    display_name: str = Field(min_length=1, max_length=120)
+    password: _Password
+
+
 _SLUG = r"^[a-z0-9]+(-[a-z0-9]+)*$"
 
 

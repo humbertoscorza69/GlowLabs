@@ -25,11 +25,21 @@ EXISTING = ("users", "organizations", "memberships", "brands", "jobs", "job_resu
             "audit_events", "usage_events")
 
 
+# Tables that later migrations extend with new columns: compare the columns
+# that existed at 0003 (the additions are covered by their own tests).
+_COLUMNS_AT_0003 = {
+    "users": "id, email, display_name, password_hash, is_active, created_at",
+    "memberships": "organization_id, user_id, role, created_at",
+}
+
+
 def _fingerprint(engine) -> dict[str, tuple[int, str]]:
     out = {}
     with engine.connect() as conn:
         for table in EXISTING:
-            rows = conn.execute(text(f"SELECT t::text FROM {table} t ORDER BY 1")).scalars().all()
+            columns = _COLUMNS_AT_0003.get(table)
+            select = f"row({columns})::text" if columns else "t::text"
+            rows = conn.execute(text(f"SELECT {select} FROM {table} t ORDER BY 1")).scalars().all()
             out[table] = (len(rows), hashlib.sha256("\n".join(rows).encode()).hexdigest())
     return out
 
