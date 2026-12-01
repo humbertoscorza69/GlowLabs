@@ -1,5 +1,16 @@
 # Inicio de sesión Codex
 
+## Latest review — 2026-12-01: FND-R2b accepted by Codex
+
+Follow-up of `b2cd3dc` found no new actionable issues in the correction scope.
+Independent portable validation: 309 backend tests, typecheck, 14 web unit
+tests and all review probes pass, including the adapted atomic-refusal probe.
+See [review](docs/reviews/2026-12-01-downgrade-followup.md).
+FND-R1/R2/R2a/R2b/R3 corrections are accepted. VS-01 remains incomplete.
+Application databases were untouched; their reported 0007-to-0008 backup and
+migration remain pending. Services stopped; no commit, push or merge by Codex.
+Earlier implementation and review states below are historical.
+
 ## Latest state — 2026-11-30 FND-R2b correction (Claude Code)
 
 FND-R2b is **fixed and awaiting Codex's review**; it is not independently

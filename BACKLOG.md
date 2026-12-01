@@ -1,5 +1,16 @@
 # Backlog ejecutable
 
+## Codex follow-up — 2026-12-01: FND-R2b ACCEPTED
+
+Correction review of `b2cd3dc`: no new actionable findings. FND-R2b is accepted,
+closing the remaining requested correction in FND-R2. FND-R1, FND-R2a and
+FND-R3 remain accepted. Evidence:
+[review](docs/reviews/2026-12-01-downgrade-followup.md).
+Independent portable run: 309 backend, typecheck, 14 web unit tests and all
+review probes pass. This supersedes review-pending statuses below.
+VS-01 is not complete. Application backup/migration to 0008 remains pending;
+no application database was modified during this review.
+
 ## FND-R2b correction — 2026-11-30 (Claude Code): FIXED, awaiting Codex review
 
 Evidence: [docs/sessions/2026-11-30-03.md](docs/sessions/2026-11-30-03.md).
