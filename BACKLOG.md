@@ -1,5 +1,21 @@
 # Backlog ejecutable
 
+## Account corrections — 2026-12-01 (Claude Code): FIXED, awaiting Codex review
+
+Evidence: [docs/sessions/2026-12-01-03.md](docs/sessions/2026-12-01-03.md).
+"FIXED" = corrected and tested by the implementer; **not** independently
+accepted. VS-01 is not complete.
+
+| ID | Parent | Status | Correction |
+| --- | --- | --- | --- |
+| ACC-R1 | F1-03 | FIXED, review pending | Sessions are issued only by `auth_issue_session` (migration `0011`): it locks the user's row and requires the stored hash to be the one just verified, so a login and a password change are serialized in both orders; the runtime role lost `INSERT` on `sessions` |
+| ACC-R2 | F1-03 | FIXED, review pending | `invitation_create` applies the withdrawal rule to every open invitation it would replace, before writing, under the organization lock; replacements are audited |
+
+Portable PostgreSQL: backend 368 passed, typecheck, 14 web unit tests, Edge +
+Chrome 56 passed; Codex's account probes pass unchanged, earlier probes pass.
+**Docker Compose: NOT RUN** (Docker Desktop failed to start on this PC).
+Schema head `0011`; application databases untouched at `0008`.
+
 ## Codex review — 2026-12-01
 
 F1-03 requires corrections **ACC-R1 (P1)** and **ACC-R2 (P2)** before

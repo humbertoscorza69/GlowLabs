@@ -1,5 +1,21 @@
 # Inicio de sesión Codex
 
+## Current state — 2026-12-01, session 03 (Claude Code): ACC-R1 and ACC-R2 fixed, awaiting review
+
+Read [docs/sessions/2026-12-01-03.md](docs/sessions/2026-12-01-03.md). Both
+findings of the account review are corrected in migration `0011` and one
+change in the login handler; neither is independently accepted. Codex's
+account probes pass unchanged. Portable PostgreSQL: backend 368, typecheck,
+14 web unit, Edge + Chrome 56, all earlier probes. **Docker Compose was not
+run**: Docker Desktop failed to start (its own error, unrelated to the
+project); do not use its "Reset to factory defaults", which would delete the
+Compose volume. Windows currently reserves TCP port 55432: tests ran on
+loopback port 65432 through `GLOWLABS_TEST_OVERRIDES=GLOWLABS_DB_PORT=65432`;
+`.env` is unchanged. Application databases are untouched at `0008`; the code
+needs `0011` (`scripts\backup.ps1`, then `scripts\migrate.ps1`, per engine,
+when the owner decides). Services stopped. VS-01 is **not complete**. The
+blocks below are earlier states.
+
 ## Latest review — 2026-12-01
 
 Codex reviewed `4717ef4` and requested two account corrections before

@@ -395,6 +395,7 @@ first so the roles exist. Keep copies of backups on a different disk.
 | Symptom | Cause and fix |
 | --- | --- |
 | `running scripts is disabled on this system` | Use `powershell -ExecutionPolicy Bypass -File scripts\start.ps1` (per-process; no machine setting changed). |
+| PostgreSQL does not start and `.run\logs\postgres.log` says `could not bind IPv4 address "127.0.0.1": Permission denied` | Windows has reserved the port (`netsh interface ipv4 show excludedportrange protocol=tcp` lists the ranges; they can change after a restart or a Windows update). Choose a port outside them: set `GLOWLABS_DB_PORT` in `.env`, or for one run only `$env:GLOWLABS_TEST_OVERRIDES = 'GLOWLABS_DB_PORT=65432'`. The scripts pass the port to PostgreSQL, so nothing else needs editing. |
 | `Port NNNN ... already in use` | Another program holds the port. Change `GLOWLABS_*_PORT` in `.env`, or stop the other program. |
 | `PostgreSQL failed to start` | Read `.run\logs\postgres.log`. After a crash or forced shutdown, run `scripts\db.ps1 stop` then `start`. |
 | Database connections fail with "server closed the connection unexpectedly" | The server was started from a console that was then killed. `scripts\db.ps1 stop`, then `start`. |

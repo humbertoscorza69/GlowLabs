@@ -1,6 +1,7 @@
 # Accounts, members and invitations
 
-Status: implemented in migration `0010` (F1-03), awaiting Codex review. The
+Status: implemented in migrations `0010` and `0011` (F1-03). `0011` corrects
+review findings ACC-R1 and ACC-R2 and is **awaiting Codex review**. The
 policies marked **proposed** are a reversible proposal by the implementer
 (ADR-023); the owner has not approved them.
 
@@ -96,7 +97,15 @@ No onboarding design existed. Proposal (ADR-023):
    digest, in a column the API's role cannot read.
 3. An invitation is valid for `GLOWLABS_INVITATION_TTL_HOURS` (default 72;
    1 to 720), can be used once, and can be withdrawn while it is open.
-   Creating a new invitation for the same address replaces the open one.
+   Creating a new invitation for the same address replaces the open one,
+   **if the creator may withdraw that one** (ACC-R2, migration `0011`):
+   replacing is revoking, so the rule of direct withdrawal applies to every
+   open invitation that would be replaced, before anything is written and
+   under the organization lock. An administrator therefore cannot replace an
+   invitation to become owner or administrator, not even with a lower role;
+   the refusal (`invitation_role_not_allowed`) leaves the invitation, its
+   link and the audit trail as they were. A permitted replacement is
+   recorded as `invitation.revoked` with reason `replaced`.
 4. Acceptance depends on whether an account with that address exists:
    - **No account:** the person chooses a name and a password
      (`POST /invitations/register`); the account is created for exactly the
@@ -121,6 +130,33 @@ Not done, on purpose: e-mail delivery, public registration, invitations that
 are not bound to an address, attempt limiting on the token endpoints (a token
 has 256 random bits; revisit together with the login limiter before remote
 access is enabled).
+
+## Signing in and password changes cannot overtake each other
+
+Review finding ACC-R1, corrected in migration `0011`. Before, a login could
+verify the old password, pause, and then store its session after a password
+change had already revoked every session: the old password had produced a
+session that survived the change.
+
+Sessions are now issued by the database function `auth_issue_session(user,
+verified_hash, token_hash, csrf_token, ttl_hours)`, and the API's database
+role has **no `INSERT` privilege on `sessions`** any more, so there is no
+other way to create one. The function locks the user's row in share mode,
+and issues the session only if the stored hash is still exactly the one the
+API verified the password against and the account is active. A password
+change updates that row, so the two exclude each other:
+
+| Order | Result |
+| --- | --- |
+| The change commits first | the login's locked re-check sees the new hash: no session, answer `401 invalid_credentials` (the same as a wrong password, which by then it is) |
+| The login locks first | the change waits until the login commits; its revocation of sessions runs after that and revokes the new session as well |
+
+The slow part, verifying the password with Argon2id, stays outside the lock;
+under the lock there is one string comparison and one insert. Logins of the
+same user do not wait for each other (share lock). Lock order: login takes
+only the user's row; a password change takes the user's row and then that
+user's sessions. The verified hash is passed as a statement parameter and is
+not logged.
 
 ## Changing your own password
 
@@ -176,9 +212,30 @@ deleting records by hand to make the downgrade possible is not a procedure;
 stay on `0010` and fix forward. Restoring a backup is a different operation
 with data loss (see [budgets.md](budgets.md), "Rolling back migration 0008").
 
+## Rolling back migration `0011`
+
+`0011` changes two functions and one privilege; it holds no data, so its
+downgrade cannot strand anything and is not refused. But it restores the
+`0010` definitions exactly, **and with them both defects**: a login can again
+outlive a password change, and an administrator can again replace an
+owner's invitation. Policy:
+
+- Do not downgrade `0011` on a database that people use. There is no data
+  reason to, and the code that matches `0010` (commit `4717ef4`) has the
+  defects.
+- The current code cannot run on `0010`: the schema check reports
+  `outdated` and nothing starts; and without `auth_issue_session` nobody
+  could sign in. It fails closed.
+- If the code must be rolled back for another reason, stop the application,
+  take a backup, and accept that the two defects are open until `0011` is
+  applied again.
+
 ## Tests
 
 `tests/backend/test_members.py`, `test_invitations.py`,
-`test_password_change.py`, `test_migration_0010.py`; browser journeys in
+`test_password_change.py`, `test_migration_0010.py`,
+`test_account_review_corrections.py` (ACC-R1 in both transaction orders,
+ACC-R2, upgrade from `0010`); Codex's probes in
+`docs/reviews/account_review_probes.py`; browser journeys in
 `apps/web/e2e/accounts.spec.ts`. All accounts in them are synthetic `.test`
 addresses.
