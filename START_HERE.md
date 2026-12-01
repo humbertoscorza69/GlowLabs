@@ -1,5 +1,30 @@
 # Inicio de sesión Codex
 
+## Current state — 2026-12-01, session 06 (Claude Code)
+
+Read [docs/sessions/2026-12-01-06.md](docs/sessions/2026-12-01-06.md).
+Documentation only in that session; no code changed.
+
+- **Accepted / verified by Codex:** FND-R1 to R3, ACC-R1, ACC-R2, the VS-01
+  demo (portable and Compose), the demo shutdown correction (`4be1b2b`).
+- **New, awaiting review:** [Safari checklist](docs/acceptance/safari-checklist.md);
+  [remaining VS-01 checks](docs/acceptance/vs01-remaining.md) with steps for
+  clean install, second-machine restore and reboot; a tightened
+  [upgrade runbook](docs/upgrade-0011.md); the
+  [F2-01 proposal, version 2](docs/proposals/f2-01-ai-provider.md), with an
+  implementation sequence and fixtures matching the real contracts.
+- **NOT RUN:** real Safari (no Mac and no authorized access path exists:
+  all services listen on loopback), clean Windows machine, second machine,
+  reboot. **VS-01 is open.**
+- **Owner input needed:** access method for the Mac; authorization to
+  upgrade the application databases (`0008` to `0011`); permanent database
+  port (Windows reserves 55432 here); hardware and a restart for the pending
+  checks; three F2-01 decisions; ADR-010, -014, -015, -023; F0-08.
+- F2-01 is a proposal: no provider code exists. Apify and Meta: acceptance
+  criteria only, in BACKLOG.
+- Services stopped; `.env` unedited; application databases untouched.
+  The blocks below are earlier states.
+
 ## Codex follow-up — 2026-12-01
 
 Demo shutdown correction accepted at `4be1b2b`. Independent Compose run:

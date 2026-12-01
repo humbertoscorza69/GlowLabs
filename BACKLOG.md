@@ -1,5 +1,17 @@
 # Backlog ejecutable
 
+## Remaining VS-01 checks prepared; F2-01 proposal v2 — 2026-12-01 (Claude Code): documentation, awaiting review
+
+Evidence: [docs/sessions/2026-12-01-06.md](docs/sessions/2026-12-01-06.md).
+No code changed. VS-01 is **not complete**; F2-01 is **not implemented**.
+
+| ID | Status | Prepared in this session | Pending |
+| --- | --- | --- | --- |
+| F1-07 | BLOCKED (partial) | [Safari checklist](docs/acceptance/safari-checklist.md) for the partner; [remaining checks](docs/acceptance/vs01-remaining.md) with exact steps for a clean Windows installation, a second-machine restore and a reboot test, and what the evidence so far does not prove | **NOT RUN:** real Safari (no Mac, no authorized access path: everything listens on loopback), clean machine, second machine, reboot. Owner: access method; hardware; restart |
+| F1-02 | REVIEW | [Upgrade runbook](docs/upgrade-0011.md) now names engine, effective port and database before anything else, verifies the backup on both engines with a stop rule, and states the expected post-upgrade lines | Owner authorization to upgrade the application databases (`0008` to `0011`); permanent database port |
+| F2-01 | TODO, proposal v2 ready | [Proposal](docs/proposals/f2-01-ai-provider.md) aligned with the real job, attempt, cancellation and usage contracts; requested and reported model as separate optional fields; six-step implementation sequence with migration `0012`, dependencies and tests; 17 acceptance cases; fixtures v2 | Gate (F1-07, F0-08). Owner: start before VS-01 closes?; flag model mismatch?; who may submit provider jobs. Reviewer: five technical questions in the proposal |
+| F3-01, F5-01 | unchanged | Acceptance criteria below ("Integration acceptance additions") preserved as recorded | Not authorized for implementation |
+
 ## Codex follow-up — 2026-12-01
 
 Demo shutdown correction accepted at `4be1b2b`. Independently ran the
