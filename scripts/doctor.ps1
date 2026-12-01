@@ -113,7 +113,14 @@ $ports = [ordered]@{
 }
 foreach ($name in $ports.Keys) {
     $listeners = @(Get-NetTCPConnection -LocalPort $ports[$name] -State Listen -ErrorAction SilentlyContinue)
-    if ($listeners.Count -eq 0) { Add-Check "$name port $($ports[$name])" 'INFO' 'free (service not running)'; continue }
+    if ($listeners.Count -eq 0) {
+        $reserved = Get-ReservedPortRange $ports[$name]
+        if ($reserved) {
+            $setting = @{ 'Database' = 'GLOWLABS_DB_PORT'; 'API' = 'GLOWLABS_API_PORT'; 'Web' = 'GLOWLABS_WEB_PORT' }[$name]
+            Add-Check "$name port $($ports[$name])" 'FAIL' (Get-ReservedPortMessage $ports[$name] $reserved $setting)
+        } else { Add-Check "$name port $($ports[$name])" 'INFO' 'free (service not running)' }
+        continue
+    }
     $addresses = ($listeners.LocalAddress | Sort-Object -Unique) -join ', '
     $exposed = @($listeners | Where-Object { $_.LocalAddress -notin @('127.0.0.1', '::1') })
     if ($exposed.Count) { Add-Check "$name port $($ports[$name])" 'FAIL' "listening on $addresses (not loopback only)" }
@@ -126,8 +133,10 @@ if (-not (Test-PortListening $ports['Database'])) {
     Add-Check 'Database schema' 'INFO' 'not checked: project Python missing'
 } else {
     $ErrorActionPreference = 'Continue'
-    $schemaDb = Get-GlowSetting $cfg 'GLOWLABS_DB_NAME' 'glowlabs'
-    $schemaOut = @(& $VenvPython -m glowlabs.db.schema_check --database $schemaDb 2>&1 | ForEach-Object { "$_" })
+    # The check must look at the same host, port and database as every other
+    # script: give it the effective settings (.env plus process overrides).
+    foreach ($key in $cfg.Keys) { [Environment]::SetEnvironmentVariable($key, $cfg[$key], 'Process') }
+    $schemaOut = @(& $VenvPython -m glowlabs.db.schema_check 2>&1 | ForEach-Object { "$_" })
     $schemaCode = $LASTEXITCODE
     $ErrorActionPreference = 'Stop'
     $schemaText = ($schemaOut -join ' ') -replace '^Schema check: \w+\. ', ''

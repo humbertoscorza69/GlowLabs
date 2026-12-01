@@ -134,6 +134,26 @@ function Test-PortListening {
     return [bool]$conn
 }
 
+function Get-ReservedPortRange {
+    # Windows can reserve TCP port ranges (Hyper-V, WSL, Docker); nothing can
+    # listen inside one, and the ranges may change after a restart. Returns
+    # "start-end" of the range that contains the port, or $null.
+    param([int]$Port)
+    $ErrorActionPreference = 'Continue'
+    $lines = & netsh.exe interface ipv4 show excludedportrange protocol=tcp 2>$null
+    foreach ($line in $lines) {
+        if ($line -match '^\s*(\d+)\s+(\d+)') {
+            if ($Port -ge [int]$Matches[1] -and $Port -le [int]$Matches[2]) { return "$($Matches[1])-$($Matches[2])" }
+        }
+    }
+    return $null
+}
+
+function Get-ReservedPortMessage {
+    param([int]$Port, [string]$Range, [string]$Setting)
+    return "Windows has reserved TCP ports $Range, which includes $Setting=$Port, so nothing can listen there. Choose a port outside the reserved ranges (list them with: netsh interface ipv4 show excludedportrange protocol=tcp): set $Setting in .env, or for this PowerShell session only: `$env:GLOWLABS_TEST_OVERRIDES = '$Setting=65432'. Use the same setting for every script."
+}
+
 function Invoke-Native {
     # Run a native command and fail on a non-zero exit code.
     param([string]$File, [string[]]$Arguments, [string]$WorkingDirectory)

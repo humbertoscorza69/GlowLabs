@@ -42,6 +42,10 @@ function Start-Service-Process {
         if ($existing) { Write-Host "$Name already running (PID $($existing.Id))."; return }
     }
     if ($Port -and (Test-PortListening $Port)) { throw "Port $Port needed by $Name is already in use." }
+    if ($Port) {
+        $reserved = Get-ReservedPortRange $Port
+        if ($reserved) { throw (Get-ReservedPortMessage $Port $reserved "GLOWLABS_$($Name.ToUpper())_PORT") }
+    }
     # Redirect inside cmd.exe rather than with -RedirectStandard*: those make the
     # child inherit this script's output handles, and a caller that captures
     # our output (CI, another script) would then wait for the service to exit.

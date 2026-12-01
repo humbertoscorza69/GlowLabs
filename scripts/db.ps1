@@ -65,13 +65,30 @@ function Invoke-Compose {
 }
 
 New-Item -ItemType Directory -Force $LogDir | Out-Null
+function Get-PortableRunningPort {
+    # The port the running server really listens on (line 4 of postmaster.pid),
+    # which is not necessarily the one configured now.
+    $pidFile = Join-Path $PgData 'postmaster.pid'
+    if (-not (Test-Path $pidFile)) { return $null }
+    $lines = @(Get-Content $pidFile)
+    if ($lines.Count -ge 4 -and $lines[3] -match '^\s*(\d+)\s*$') { return [int]$Matches[1] }
+    return $null
+}
 
 switch ("$engine/$Action") {
     'portable/init'   { Initialize-Portable }
     'portable/start'  {
         Initialize-Portable
-        if (Test-PortableRunning) { Write-Host "PostgreSQL already running on 127.0.0.1:$port"; break }
+        if (Test-PortableRunning) {
+            $actual = Get-PortableRunningPort
+            if ($actual -and $actual -ne $port) {
+                throw "PostgreSQL is already running on port $actual, but GLOWLABS_DB_PORT is $port. Stop it (scripts\db.ps1 stop) and start again, or use the same port setting for every command."
+            }
+            Write-Host "PostgreSQL already running on 127.0.0.1:$port"; break
+        }
         if (Test-PortListening $port) { throw "Port $port is already in use by another process." }
+        $reserved = Get-ReservedPortRange $port
+        if ($reserved) { throw (Get-ReservedPortMessage $port $reserved 'GLOWLABS_DB_PORT') }
         # Start-Process (not the call operator): the server must not inherit this
         # script's output handles, or a caller capturing output waits forever.
         # The port is passed explicitly so GLOWLABS_DB_PORT is what decides it,
@@ -91,11 +108,19 @@ switch ("$engine/$Action") {
         } else { Write-Host 'PostgreSQL is not running.' }
     }
     'portable/status' {
-        if (Test-PortableRunning) { Write-Host "running (portable) on 127.0.0.1:$port" }
+        if (Test-PortableRunning) {
+            $actual = Get-PortableRunningPort
+            if ($actual -and $actual -ne $port) { Write-Host "running (portable) on 127.0.0.1:$actual - NOT the configured port $port" }
+            else { Write-Host "running (portable) on 127.0.0.1:$port" }
+        }
         else { Write-Host 'stopped (portable)' }
     }
     'docker/init'     { Write-Host 'Nothing to initialize: the Compose volume is created on first start.' }
-    'docker/start'    { Invoke-Compose @('up', '-d', '--wait') }
+    'docker/start'    {
+        $reserved = Get-ReservedPortRange $port
+        if ($reserved -and -not (Test-PortListening $port)) { throw (Get-ReservedPortMessage $port $reserved 'GLOWLABS_DB_PORT') }
+        Invoke-Compose @('up', '-d', '--wait')
+    }
     'docker/stop'     { Invoke-Compose @('stop') }
     'docker/status'   { Invoke-Compose @('ps') }
     default           { throw "Unknown GLOWLABS_DB_ENGINE '$engine' (use portable or docker)." }
