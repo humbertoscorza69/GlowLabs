@@ -1,5 +1,31 @@
 # Inicio de sesión Codex
 
+## Current state — 2026-12-02, session 01 (Claude Code)
+
+Read [docs/sessions/2026-12-02-01.md](docs/sessions/2026-12-02-01.md).
+
+- **New code, awaiting Codex review (not accepted):** goal form units and
+  help text ([docs/goals.md](docs/goals.md)); the offline F2-01 slice with
+  the deterministic fake provider, migration `0012`
+  ([docs/providers.md](docs/providers.md), ADR-026);
+  `scripts\e2e.ps1 -Isolated`.
+- **New documents:** a synthetic evidence-to-brief example
+  ([docs/examples/synthetic-brief-v1.md](docs/examples/synthetic-brief-v1.md))
+  and the F3 research proposal
+  ([docs/proposals/f3-research-slice.md](docs/proposals/f3-research-slice.md)).
+  Proposals only.
+- **Schema head is `0012`.** Application databases are untouched at `0008`;
+  upgrading needs the owner ([docs/upgrade-0011.md](docs/upgrade-0011.md)).
+- **VS-01 is open.** Real Safari, clean machine, second machine, reboot:
+  NOT RUN.
+- **Not done and not authorized:** real providers, CLI calls, credentials,
+  paid calls, scheduling, Apify, Meta, OAuth links, the editing engine.
+- The fake provider is off unless `GLOWLABS_AI_PROVIDER=fake`; only the demo
+  and test stacks set it.
+- A demo the owner started before this session was left running. Restart it
+  before using it again.
+  The blocks below are earlier states.
+
 ## Current state — 2026-12-01, session 06 (Claude Code)
 
 Read [docs/sessions/2026-12-01-06.md](docs/sessions/2026-12-01-06.md).

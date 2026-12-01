@@ -104,6 +104,32 @@ run with exit code 1.
 Steps 10 to 13 are the account journeys of the latest review corrections
 (ACC-R1, ACC-R2). They use accounts created during the run.
 
+### Second part: the offline provider slice (F2-01)
+
+After the thirteen steps the script runs `scripts\demo_f201.py`. The demo
+stack switches on the built-in **fake** provider (and only the demo and test
+stacks do). Five more `PASS` lines follow, each with the address of a job
+page and what to look at there:
+
+| Job | Ends | What it shows |
+| --- | --- | --- |
+| success, a model was requested | Succeeded | a synthetic result with a notice; requested model `anything-1` and reported model `fake-deterministic-1`, shown separately |
+| success, no usage and no model reported | Succeeded | tokens and cost "Unknown: the provider did not report it", never zero |
+| rate limited twice, then success | Succeeded, attempt 3 | two scheduled retries that wait at least the 2 s the provider asked for; three usage rows |
+| output that is not valid | Failed | the output is discarded; no result is stored |
+| the provider needs a new sign-in | Failed, attempt 1 | not retried |
+
+**All of it is synthetic.** No AI is called, no credential is read, nothing
+is paid. It shows how GlowLabs records each outcome, not what a real
+provider does. Details: [providers.md](providers.md).
+
+With `-KeepRunning`, sign in as `owner@aurora.test` and open the printed
+addresses. Things worth checking by hand: the goal form on a brand page
+(choose Engagement rate: Number is no longer offered; the Baseline and
+Target fields explain themselves; see [goals.md](goals.md)), and the
+synthetic brief example, which is a document, not a screen:
+[examples/synthetic-brief-v1.md](examples/synthetic-brief-v1.md).
+
 ## Clicking through it (with `-KeepRunning`)
 
 Fixture users; all share the generated password in your local `.env`

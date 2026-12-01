@@ -334,6 +334,12 @@ differ) and use `t("section.key")`.
   PASS line per step; `-KeepRunning` leaves it up to click through.
 - [docs/upgrade-0011.md](docs/upgrade-0011.md): how to back up, upgrade and
   verify the application database when the code needs a newer schema.
+- [docs/providers.md](docs/providers.md): the offline AI provider slice. The
+  only provider is a built-in deterministic fake; nothing is called or paid.
+- [docs/goals.md](docs/goals.md): units per metric, baseline and target, and
+  how a bookings goal is expressed.
+- [docs/examples/synthetic-brief-v1.md](docs/examples/synthetic-brief-v1.md):
+  a synthetic example of evidence turned into a brief, for review.
 
 ## Tests
 
@@ -343,6 +349,7 @@ scripts\test.ps1                    # backend (pytest) + web typecheck + unit te
 scripts\stop.ps1 -KeepDatabase      # the browser tests need the application stopped
 scripts\e2e.ps1                     # browser tests in installed Edge and Chrome
 scripts\e2e.ps1 -Engine docker      # the same, on the Docker Compose database
+scripts\e2e.ps1 -Isolated           # next to a running application or demo (own ports and build)
 ```
 
 Backend tests create and drop their own databases (`glowlabs_test*`) and use a

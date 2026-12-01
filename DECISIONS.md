@@ -395,3 +395,47 @@ the reported one), drops `ProviderCancelled` (a cancelled attempt is a
 killed process), selects the provider through the task document, and adds an
 implementation sequence with an expected migration `0012`. Still a proposal;
 the gate is unchanged.
+
+Update, session 2026-12-02-01: implemented offline (see ADR-026 and
+[docs/providers.md](docs/providers.md)); awaiting review.
+
+### ADR-026 — PROPOSED: offline F2-01 slice ahead of its gate; a provider's minimum wait is never shortened
+
+Session 2026-12-02-01.
+
+**Gate exception (owner instruction, 2026-12-02).** The offline
+fake-provider slice of F2-01 may proceed while VS-01 is open. The exception
+is narrow: synthetic inputs and the built-in fake provider only. It does not
+open F2-02 or anything that touches a real provider, a CLI, a credential or
+money; those keep their gates (F1-07, F0-08). VS-01 stays open.
+
+**Retry rule (resolves the review note of 2026-12-01).** The local backoff
+stays exponential and capped at 300 s. A minimum wait stated by a provider
+is never shortened: the delay is the larger of the two, cap or no cap. If
+that minimum exceeds 3600 s, or cannot be read, the retry sequence ends and
+the job fails with the provider's code and `retry_terminated`. The platform
+neither calls early nor holds a job for hours. Alternative rejected: capping
+the provider's wait at the local cap (the version 2 proposal), which calls
+earlier than the provider asked.
+
+**Other decisions taken with the implementation, for review.**
+- Job input is one validated JSON column (`jobs.input`), not a table per
+  kind. A job without input hashes exactly as before, so existing
+  idempotency keys keep working.
+- One provider call per attempt, one usage row per attempt.
+- The fake's simulated-outcome controls (`fake_*`) are part of the
+  `structured_summary` input, accepted only while `GLOWLABS_AI_PROVIDER` is
+  `fake`, and read only by the fake. The setting is unset by default.
+- Usage a provider reported is kept even if the attempt is then cancelled.
+- Requested and reported model are separate optional fields, both shown; no
+  mismatch warning until routing exists (owner instruction).
+- The offline slice uses the snapshot submission roles (owner instruction).
+  Permissions and spending controls for real providers remain open.
+- Browser tests can run next to a running application
+  (`scripts\e2e.ps1 -Isolated`: own ports, build directory and run
+  directory); extends ADR-017.
+
+Not decided here: anything about real providers; the brief job kind
+(proposed in [docs/examples/synthetic-brief-v1.md](docs/examples/synthetic-brief-v1.md));
+the research slice (proposed in
+[docs/proposals/f3-research-slice.md](docs/proposals/f3-research-slice.md)).

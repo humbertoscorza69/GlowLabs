@@ -1,5 +1,58 @@
 # Backlog ejecutable
 
+## Goal form fix, offline F2-01 slice, synthetic brief, F3 proposal — 2026-12-02 (Claude Code): REVIEW, awaiting Codex
+
+Evidence: [docs/sessions/2026-12-02-01.md](docs/sessions/2026-12-02-01.md).
+Nothing below is accepted. VS-01 is **not complete**; its open items are
+unchanged ([docs/acceptance/vs01-remaining.md](docs/acceptance/vs01-remaining.md)).
+
+| ID | Status | Done in this session | Pending |
+| --- | --- | --- | --- |
+| F1-03 | REVIEW | Goal form offers only units valid for the metric, in create and edit, from rules the server publishes (`GET /goal-rules`); Baseline and Target explained in EN/ES; bookings mapping and gap in [docs/goals.md](docs/goals.md) | Owner: add a `bookings` metric? Review |
+| F2-01 | REVIEW (offline slice, by owner exception, ADR-026) | Provider contract, deterministic fake, job kind `structured_summary`, migration `0012`, usage with requested and reported model, retry rule that never shortens a provider's minimum wait; 134 tests; [docs/providers.md](docs/providers.md) | Review. Real providers stay gated (F1-07, F0-08): permissions and spending controls for them are open |
+| F2-02 | BLOCKED | Nothing. No CLI invoked, no credential read | Its gates |
+| F3-01, F3-02, F3-04 | TODO, proposal ready | [docs/proposals/f3-research-slice.md](docs/proposals/f3-research-slice.md): settings, runs and cadence, observations, measures, evidence to brief, metering; official sources listed with what could not be verified. Synthetic example of the output: [docs/examples/synthetic-brief-v1.md](docs/examples/synthetic-brief-v1.md) | Owner: ten decisions in the proposal. No scheduling, Apify call or Meta connection was made |
+| F1-07 | BLOCKED (partial) | Nothing new | Real Safari, clean machine, second machine, reboot: NOT RUN |
+| F1-02 | REVIEW | Upgrade runbook now ends at `0012` | Owner authorization; application databases are at `0008` |
+
+Checks: backend 516 passed on portable and on Compose; web typecheck clean,
+19 unit tests; contract up to date; 62 browser tests (Edge and Chrome) on an
+isolated stack next to the owner's running demo; review probes passed.
+NOT RUN: `scripts\demo.ps1` as a whole (ports held by the owner's demo; its
+two Python parts ran on an isolated stack), default-mode and Compose browser
+runs, the proxy probe.
+
+Review requests: migration `0012` and its downgrade rule; the retry rule
+(`retry_plan`); the confinement of the `fake_*` controls; the handler
+protocol's `usage` line; `scripts\e2e.ps1 -Isolated`.
+
+## Owner walkthrough — 2026-12-01
+
+The owner reported a successful goals and snapshot walkthrough on the local
+demo. Boreal only showed its own brand and a direct Aurora brand URL returned
+not found. The Aurora viewer could read but not edit. This is partial manual
+acceptance evidence for F1-07.
+
+- F1-03 usability follow-up: the goal form allowed Number with Engagement
+  rate and rejected it only on submit. Offer compatible units when the metric
+  changes and explain baseline and target with a concrete example in EN/ES.
+- Check how a reservation goal maps to the existing goal model and its
+  source of evidence. Keep engagement separate from actual bookings.
+
+## Codex documentation review — 2026-12-01
+
+Reviewed `6d1a594`. Safari and remaining acceptance checklists are ready
+for execution when the environment is available. The upgrade runbook is
+ready for an owner-authorized run. Documentation diff check and F2 fixture
+JSON parsing passed. No runtime tests were repeated in this review.
+
+F2-01 remains a proposal. Before implementation, resolve the retry policy
+when provider guidance exceeds the local backoff cap. Preserve a provider's
+minimum wait by either deferring to that time or ending the retry sequence;
+do not shorten it to the local cap. Keep simulated failure controls confined
+to the fake provider and its test configuration. Requested and reported
+models should remain separate optional fields. VS-01 remains open.
+
 ## Remaining VS-01 checks prepared; F2-01 proposal v2 — 2026-12-01 (Claude Code): documentation, awaiting review
 
 Evidence: [docs/sessions/2026-12-01-06.md](docs/sessions/2026-12-01-06.md).
