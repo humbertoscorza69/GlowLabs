@@ -1,0 +1,100 @@
+# VS-01 demo runbook
+
+A repeatable demonstration of the foundation slice on the Windows server,
+with synthetic fixtures on an isolated stack. It does not touch the
+application database, the application's files or `.env`, calls no external
+service, and uses only `.test` accounts.
+
+**What this is not:** acceptance of VS-01. VS-01 stays open until its
+remaining gates are met: real Safari from a Mac, an installation on a clean
+machine, a reboot test, and the owner's open decisions (ADR-010, -014, -015,
+-023).
+
+## Run it
+
+The application must be stopped (the demo uses the same web and API ports).
+If `scripts\doctor.ps1` reports that Windows has reserved the database port,
+first set another one for this PowerShell window:
+
+```powershell
+$env:GLOWLABS_TEST_OVERRIDES = 'GLOWLABS_DB_PORT=65432'
+```
+
+Scripted walk-through, then everything is stopped again (about two minutes;
+add `-NoBuild` to reuse the existing web build):
+
+```powershell
+scripts\demo.ps1
+```
+
+To click through it yourself afterwards, keep the stack running:
+
+```powershell
+scripts\demo.ps1 -KeepRunning
+```
+
+Then open <http://127.0.0.1:3100> and stop with `scripts\stop.ps1` when
+done. On the Docker Compose database: `scripts\demo.ps1 -Engine docker`.
+
+The demo database is `glowlabs_demo` (dropped and rebuilt on every run), its
+files are in `.run\demo-storage`.
+
+## Expected output
+
+Thirteen `PASS` lines and `DEMO PASSED: 13 steps.` A `FAIL` line stops the
+run with exit code 1.
+
+| Step | What it shows |
+| --- | --- |
+| 01 | The web is up; a visitor without a session is not let in |
+| 02 | `owner@aurora.test` signs in; one organization, Aurora Studio, role owner |
+| 03 | The organization's two brands; nothing of the other tenant |
+| 04 | A measurable goal is created for a brand; a sales goal measured with engagement data is refused (likes are not sales) |
+| 05 | Two snapshot jobs for the same brand succeed and produce the same profile hash: the job is deterministic |
+| 06 | The job's result, its audit trail, and one usage record: duration measured; tokens and cost `null` with a reason, not zero |
+| 07 | A file is uploaded and downloaded with the same SHA-256; an executable renamed to `.png` is refused |
+| 08 | `owner@boreal.test`, the second tenant, gets 404 for the first tenant's brands, job, result, file, goals and members, through either organization's address |
+| 09 | A viewer can read but not change, and cannot see members |
+| 10 | A person invited by the owner creates an account with their own password; the invitation link works once |
+| 11 | Changing the password ends every session of that user; only the new password signs in |
+| 12 | Revoking a membership closes the organization for the member's open session at once |
+| 13 | An administrator cannot replace an invitation for an owner; the original link still works |
+
+Steps 10 to 13 are the account journeys of the latest review corrections
+(ACC-R1, ACC-R2). They use accounts created during the run.
+
+## Clicking through it (with `-KeepRunning`)
+
+Fixture users; all share the generated password in your local `.env`
+(`(Select-String GLOWLABS_SEED_PASSWORD .env).Line`):
+
+| Organization | User | Role |
+| --- | --- | --- |
+| Aurora Studio | `owner@aurora.test` | owner |
+| Aurora Studio | `editor@aurora.test` | editor |
+| Aurora Studio | `viewer@aurora.test` | viewer |
+| Boreal Media | `owner@boreal.test` | owner |
+
+1. Sign in as `owner@aurora.test`. The organization selector shows Aurora
+   Studio; the language selector switches between English and Spanish.
+2. **Brands** → Café Lumen: the goal created by the script is listed; create
+   another one.
+3. **Create snapshot**: the job page shows progress, then the result, the
+   audit trail, and "Usage and cost" with unknown values labelled as unknown.
+4. **Files**: upload an image, download it again.
+5. **Budgets**, **Members**, **Account**: owner pages.
+6. Sign out, sign in as `owner@boreal.test`: only Fjord Outdoor is visible.
+   Pasting an address of the first tenant (a brand or a job) shows "not
+   found".
+7. Sign in as `viewer@aurora.test`: no create buttons, no Budgets or Members.
+
+## Automated evidence behind the demo
+
+| Command | What it covers |
+| --- | --- |
+| `scripts\test.ps1` | backend suite (368 tests on 2026-12-01), web typecheck, 14 web unit tests |
+| `scripts\e2e.ps1` | 28 browser journeys in Edge and 28 in Chrome on an isolated stack |
+| `pytest docs/reviews/<file>.py` | the reviewer's probes, each file alone |
+
+Not run, and not claimed: real Safari, a clean Windows machine, a second
+machine, a reboot.
