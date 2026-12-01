@@ -1,5 +1,26 @@
 # Inicio de sesión Codex
 
+## Current state — 2026-12-01, session 05 (Claude Code)
+
+Read [docs/sessions/2026-12-01-05.md](docs/sessions/2026-12-01-05.md).
+
+- **Accepted / verified by Codex so far:** FND-R1 to R3, ACC-R1, ACC-R2; the
+  portable VS-01 demo (13 steps) was independently verified at `0a1a94b`.
+- **Awaiting independent review:** the demo shutdown correction
+  (`scripts\demo.ps1 -KeepRunning` prints a stop line that names the engine
+  and port; [docs/demo-vs01.md](docs/demo-vs01.md)). Validated by the
+  implementer on Compose and portable, port 65432.
+- **Documentation only:** future acceptance criteria for the owner's Apify
+  and Meta direction (BACKLOG, F3-01 and F5-01; nothing implemented, no
+  credentials, no provider calls); the F2-01 proposal reviewed against the
+  existing job, tenant and usage contracts
+  ([gaps and questions](docs/proposals/f2-01-ai-provider.md)).
+- **Unchanged:** application databases at `0008` (upgrade to `0011` needs
+  the owner's authorization, [docs/upgrade-0011.md](docs/upgrade-0011.md));
+  Windows reserves port 55432 on this PC; F2-01 is a proposal; **VS-01 is
+  open** (real Safari, clean-machine install, reboot: NOT RUN).
+- Services stopped. The blocks below are earlier states.
+
 ## Current state — 2026-12-01, session 04 (Claude Code)
 
 Read [docs/sessions/2026-12-01-04.md](docs/sessions/2026-12-01-04.md).
