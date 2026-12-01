@@ -37,6 +37,7 @@ function Initialize-Portable {
         Write-Host "Data directory already initialized: $PgData"
         return
     }
+    if (-not (Test-PortablePathSupported)) { throw $PortablePathMessage }
     $adminUser = Get-GlowSetting $cfg 'GLOWLABS_DB_ADMIN_USER' 'postgres'
     $pwFile = Join-Path $LocalDir ('pwfile-' + [guid]::NewGuid().ToString('N'))
     try {

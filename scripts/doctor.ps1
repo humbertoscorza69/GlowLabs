@@ -94,6 +94,7 @@ if ($docker) {
     Add-Check 'Docker Engine' $level $detail
 }
 if ($engine -eq 'portable') {
+    if (-not (Test-PortablePathSupported)) { Add-Check 'Install path' 'FAIL' $PortablePathMessage }
     $postgres = Join-Path $PgBin 'postgres.exe'
     if (Test-Path $postgres) {
         Add-Check 'Portable PostgreSQL' 'OK' "$(Get-Version $postgres @('--version'))"

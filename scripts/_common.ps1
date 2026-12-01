@@ -74,6 +74,15 @@ function Assert-Loopback {
     }
 }
 
+function Test-PortablePathSupported {
+    # PostgreSQL on Windows cannot initialize or run a cluster whose program or
+    # data directory contains characters outside ASCII (initdb fails with
+    # "invalid byte sequence for encoding UTF8"). Spaces are fine.
+    return (($PgHome + $PgData) -notmatch '[^\x00-\x7F]')
+}
+
+$script:PortablePathMessage = "Portable PostgreSQL cannot run from a folder whose path has characters outside ASCII (accents, n with tilde, ...): '$RepoRoot'. Move the GlowLabs folder to a path with plain letters (spaces are fine), or use GLOWLABS_DB_ENGINE=docker."
+
 function Find-Uv {
     # Any uv on PATH except the one that ships inside the Hermes agent install.
     $candidates = @(Get-Command uv -All -ErrorAction SilentlyContinue |
