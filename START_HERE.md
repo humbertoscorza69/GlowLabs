@@ -1,5 +1,14 @@
 # Inicio de sesión Codex
 
+## Codex follow-up — 2026-12-01
+
+ACC-R1 and ACC-R2 accepted at `1b32c84` within the correction scope.
+Independent portable PostgreSQL validation on loopback port 65432:
+12 targeted tests and both original account review probes passed.
+PostgreSQL was stopped afterwards. Compose remains unverified for these
+fixes because Docker Desktop could not start in the implementation session.
+The application databases remain at the reported revision 0008.
+
 ## Current state — 2026-12-01, session 03 (Claude Code): ACC-R1 and ACC-R2 fixed, awaiting review
 
 Read [docs/sessions/2026-12-01-03.md](docs/sessions/2026-12-01-03.md). Both

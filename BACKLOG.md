@@ -1,5 +1,12 @@
 # Backlog ejecutable
 
+## Codex follow-up — 2026-12-01
+
+ACC-R1/R2 accepted at `1b32c84`. Reviewed the session issuance lock and
+privilege change, and the authorization check for invitation replacement.
+Independent portable run: 12 targeted tests and 2 original probes passed.
+Compose remains pending. VS-01 remains open.
+
 ## Account corrections — 2026-12-01 (Claude Code): FIXED, awaiting Codex review
 
 Evidence: [docs/sessions/2026-12-01-03.md](docs/sessions/2026-12-01-03.md).
