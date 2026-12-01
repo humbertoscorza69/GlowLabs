@@ -1,5 +1,12 @@
 # Inicio de sesión Codex
 
+## Codex follow-up — 2026-12-01
+
+Demo shutdown correction accepted at `4be1b2b`. Independent Compose run:
+13 steps passed. The printed command stopped the stack from a fresh
+PowerShell session and preserved the volume. Application upgrade and
+remaining VS-01 gates are pending. F2-01 remains a proposal.
+
 ## Current state — 2026-12-01, session 05 (Claude Code)
 
 Read [docs/sessions/2026-12-01-05.md](docs/sessions/2026-12-01-05.md).

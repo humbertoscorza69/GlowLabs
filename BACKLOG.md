@@ -1,5 +1,12 @@
 # Backlog ejecutable
 
+## Codex follow-up — 2026-12-01
+
+Demo shutdown correction accepted at `4be1b2b`. Independently ran the
+13-step Compose demo with `-KeepRunning` on loopback port 65432 and ran
+the printed stop command in a fresh PowerShell process. Web, API, worker
+and Compose PostgreSQL stopped. The volume remained present. VS-01 stays open.
+
 ## Demo shutdown correction — 2026-12-01 (Claude Code): FIXED, awaiting independent review
 
 Evidence: [docs/sessions/2026-12-01-05.md](docs/sessions/2026-12-01-05.md).
