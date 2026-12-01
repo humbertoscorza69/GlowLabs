@@ -95,6 +95,31 @@ scripts\seed.ps1              # reload fixtures (idempotent)
 scripts\contract.ps1          # regenerate the API contract and the web client's types
 ```
 
+### The code and the database schema must match
+
+`start.ps1` checks, before it starts anything, that the selected database is
+at the schema revision this code needs. The API and the worker make the same
+check themselves when they start, so they cannot run against a schema they do
+not understand. The check only reads the revision, as the restricted
+application role; **it never migrates or seeds**. Migrations stay an explicit
+step (`scripts\migrate.ps1`, or `scripts\start.ps1 -Migrate`).
+
+```powershell
+services\backend\.venv\Scripts\python.exe -m glowlabs.db.schema_check
+scripts\doctor.ps1            # includes the same check when the database is running
+```
+
+| Result (exit code) | Meaning | What to do |
+| --- | --- | --- |
+| `compatible` (0) | database is at the newest revision of this code | nothing |
+| `outdated` (3) | an older revision, or a database the application role cannot read the revision from (older than `0009`, or never migrated) | `scripts\stop.ps1 -KeepDatabase`, `scripts\backup.ps1`, `scripts\migrate.ps1`, `scripts\start.ps1` |
+| `unexpected` (4) | a revision this code does not know (the database was migrated by newer or other code), or more than one revision row | do **not** migrate; run the code version that matches the database, or restore a backup into a new database (`scripts\restore.ps1`) and set `GLOWLABS_DB_NAME` |
+| `unavailable` (5) | no answer from the database | `scripts\db.ps1 start`; check `GLOWLABS_DB_ENGINE`, host, port and name in `.env` |
+
+The two engines keep separate data: the check looks at the engine and
+database that `.env` selects (`GLOWLABS_DB_ENGINE`, `GLOWLABS_DB_NAME`). After
+switching engines, check again.
+
 | Service | Address | Log |
 | --- | --- | --- |
 | Web | `http://127.0.0.1:3100` | `.run\logs\web.log` |
@@ -185,6 +210,28 @@ the outcome only if it still holds the token. Consequences:
 
 The `brand_snapshot` result is deterministic (same brand data, same bytes) and
 carries `schema_version` and `generator_version`. No AI is involved.
+
+## Members, invitations and passwords
+
+Owners and administrators manage the members of their organization on the
+**Members** page: change a role, revoke or restore access, and invite people.
+An invitation is a single-use link that expires (72 hours by default), shown
+once for the administrator to deliver personally: the application never sends
+e-mail and has no public registration. A person without an account chooses
+their own password when accepting; a person who already has an account must
+sign in to accept, and their password is never changed by an invitation.
+Every user can change their own password on the **Account** page; doing so
+signs them out everywhere.
+
+- An owner manages everyone. An administrator manages editors, reviewers and
+  viewers only. An organization always keeps at least one active owner.
+- Revoking a membership takes effect on the member's next request, also in
+  sessions that are already open. Nothing is deleted.
+- Not built: password recovery, administrator password reset, e-mail.
+
+Rules, enforcement, audit events and rollback:
+[docs/accounts.md](docs/accounts.md). The role and invitation policies are a
+proposal (ADR-023) awaiting the owner's decision.
 
 ## Goals
 
@@ -353,6 +400,9 @@ first so the roles exist. Keep copies of backups on a different disk.
 | Database connections fail with "server closed the connection unexpectedly" | The server was started from a console that was then killed. `scripts\db.ps1 stop`, then `start`. |
 | Web shows "The GlowLabs API is not reachable" | API is down: check `.run\logs\api.err.log`, then `scripts\start.ps1`. |
 | Upload answers "not accepted" for a valid-looking file | The content, the extension and the declared type must agree, and the type must be on the allow-list (see Files). |
+| `Schema check: outdated` / "The database schema does not match this code" at start | The code is newer than the database. `scripts\backup.ps1`, then `scripts\migrate.ps1` (or `scripts\start.ps1 -Migrate`). See "The code and the database schema must match". |
+| `Schema check: unexpected` | The database was migrated by newer or different code. Do not migrate; use the matching code version or a restored backup. |
+| API or worker exits at once with code 3, 4 or 5 | Same schema check, made by the process itself: read `.run\logs\api.err.log` / `worker.err.log`. |
 | Login says too many attempts | Five failures per e-mail in five minutes are blocked. Wait, or restart the API (the counter is in memory). |
 | Web changes not visible | The production build is cached: `scripts\start.ps1 -Rebuild` (after `stop.ps1`), or use `-Dev`. |
 | `No Python at '...\AppData\Roaming\uv\python\...'` | The venv points to an interpreter another program installed in its own private copy of `%APPDATA%` (packaged desktop apps get one). Run `scripts\bootstrap.ps1`: it installs Python into `.local\python` and rebuilds the venv from the lockfile. `scripts\doctor.ps1` detects this. |
@@ -364,5 +414,5 @@ first so the roles exist. Keep copies of backups on a different disk.
 ## Not in this slice
 
 Editing engine, manual editor, AI providers, Apify, Meta, customer billing,
-transcoding or any processing of uploaded media, user management, remote
-access. See `BACKLOG.md`.
+transcoding or any processing of uploaded media, password recovery, e-mail,
+remote access. See `BACKLOG.md`.

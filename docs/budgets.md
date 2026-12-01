@@ -166,6 +166,25 @@ The operation type defaults to `generic` and the version to 1. A real adapter
 must pass its own type and raise the version whenever the meaning of its
 request changes.
 
+### Finding an operation at the provider (manual reconciliation)
+
+The reservation list (`GET /orgs/{org}/budgets/{budget}/reservations`, owners
+and administrators only) and the answer of a manual resolution carry what a
+person needs to find the operation in the provider's own records:
+
+| Field | Meaning |
+| --- | --- |
+| `provider_operation_id` | the identity the provider was given (or would have been given) for this operation |
+| `provider_identity_scheme` | `reservation_v1`: unique to this reservation in the whole installation. `legacy_operation_key`: written before migration `0007`; the identity is the caller's own key, which another organization may have used too, so match date and amount as well |
+| `request_fingerprint_version` | `v2`, `v1`, or `null` for a legacy reservation whose request was never recorded. `v1` and `null` mean the application cannot re-verify the request by itself |
+| `dispatched_at` | when the operation was handed to the provider; `null` means it never was |
+| `actual_amount` | the recorded charge; `null` means unknown or not charged, never zero |
+
+Showing these changes nothing: no provider is called, no charge is inferred,
+identities and fingerprints stay immutable, and reading writes no ledger or
+audit entry. The Budgets page shows the same fields per reservation. The
+caller's `operation_key` and the fingerprint value itself are not exposed.
+
 ### Reservations created before migration `0007`
 
 They were possibly sent to a provider under the raw `operation_key`, and

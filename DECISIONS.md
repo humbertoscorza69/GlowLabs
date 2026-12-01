@@ -292,3 +292,67 @@ either restores the previous schema completely or refuses atomically.
 `glowlabs.db.migrate` gains an explicit `--downgrade REVISION`; earlier
 handoffs quoted an `alembic downgrade` command that this repository cannot
 run (there is no Alembic configuration file).
+
+### ADR-022 — PROPOSED: the application refuses to start on a schema it does not match
+
+Session 2026-12-01-02 (F1-01). `glowlabs.db.schema_check` compares the
+database's Alembic revision with the newest revision in the code and reports
+`compatible`, `outdated`, `unexpected` or `unavailable`, each with the
+recovery commands (README, "The code and the database schema must match").
+`start.ps1` runs it before starting anything, the API and the worker run it
+themselves before serving, `doctor.ps1` reports it. It is read-only and runs
+as the restricted application or worker role: migration `0009` grants those
+roles `SELECT` on `alembic_version` and nothing else. A database older than
+`0009`, where that grant does not exist, is by that fact `outdated`.
+
+Not taken: migrating automatically at start (a migration is a decision with
+a backup before it); checking with the schema owner's credentials inside the
+API (the owner role stays out of the serving processes); a check on every
+request (the revision does not change under a running application unless
+someone migrates, which is done with the application stopped).
+
+### ADR-023 — PROPOSED: account administration, invitations and password change
+
+Session 2026-12-01-02 (F1-03). Full description: [docs/accounts.md](docs/accounts.md).
+No onboarding or member-management design existed; these are the
+implementer's reversible proposals, **not approved by the owner**:
+
+1. Authority: an owner manages every member; an administrator manages only
+   editors, reviewers and viewers and assigns only those roles; nobody else
+   sees members. An organization always keeps one active owner.
+2. A membership is revoked, never deleted; revocation is checked on every
+   request. Users are not hard-deleted.
+3. Onboarding by invitation only: created by an owner or administrator for
+   one e-mail address and one role, single use, 72 hours by default, shown
+   once for manual delivery, only the token digest stored, nothing sent. An
+   existing account must sign in to accept; an invitation never sets or
+   resets an existing password.
+4. Password change needs the current password, has a minimum of 12
+   characters and no composition rules, is limited to five wrong attempts
+   per five minutes, and ends every session of the user.
+5. No e-mail, no password recovery, no administrator password reset.
+
+Design decision (technical, same ADR): the runtime database role gets no
+write access to `users` or `memberships`. Changes run in `SECURITY DEFINER`
+functions that take the actor from the tenant context, lock the organization
+row and re-check the actor before applying the rule; the last-owner rule is a
+trigger. Alternative not taken: `UPDATE` grants with row level security and
+the rules in Python only (a bug in one handler would then be a privilege
+escalation, and concurrent last-owner changes would need the same lock
+anyway). Following ADR-021, the downgrade of `0010` is refused while a
+revoked membership or an invitation exists.
+
+Open for the owner: the authority rule (1), invitation lifetime and whether
+invitations must be bound to an address (3), the password policy (4).
+Before remote access: attempt limits that survive a restart and cover the
+invitation endpoints.
+
+### ADR-024 — PROPOSED: reconciliation shows the provider operation identity
+
+Session 2026-12-01-02 (F1-05), closing the gap noted in session
+2026-11-30-01. The reservation list and the manual-resolution answer expose
+`provider_operation_id`, `provider_identity_scheme` and the version of the
+stored fingerprint to roles with `budget:read` (owner, admin). Legacy
+reservations are labelled as such instead of being presented as unique. The
+caller's `operation_key` and the fingerprint value stay internal. No schema
+change; nothing calls a provider or derives a charge.
