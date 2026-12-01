@@ -93,7 +93,9 @@ $node = (Get-Command node).Source
 if ($Dev) {
     Start-Service-Process 'web' $node "`"$nextBin`" dev -H $webHost -p $webPort" $WebDir $webPort
 } else {
-    if ($Rebuild -or -not (Test-Path (Join-Path $WebDir '.next\BUILD_ID'))) {
+    # Build output directory (apps/web/next.config.ts reads the same setting).
+    $distDir = Get-GlowSetting $cfg 'GLOWLABS_WEB_DIST_DIR' '.next'
+    if ($Rebuild -or -not (Test-Path (Join-Path (Join-Path $WebDir $distDir) 'BUILD_ID'))) {
         Write-Host 'Building web app...'
         Invoke-Native $node @($nextBin, 'build') $WebDir
     }

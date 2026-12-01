@@ -7,26 +7,40 @@
   disposable storage directory (.run\e2e-storage). The application database,
   the application's files and .env are not touched: the test settings exist
   only in this run's process environment.
-  The application must be stopped first (the test stack uses the same ports).
+  The application must be stopped first (the test stack uses the same ports),
+  unless -Isolated is given: then the test stack uses its own ports (web 3200,
+  API 8200), its own web build directory (apps\web\.next-isolated) and its own
+  PID and log directory (.run\isolated), and a running application or demo is
+  left alone. Both share the database server, each with its own database.
   Everything this script starts is stopped at the end; the database server is
   left as it was found.
 .EXAMPLE
   scripts\e2e.ps1
   scripts\e2e.ps1 -Engine docker      # use the Docker Compose database for this run
   scripts\e2e.ps1 -NoBuild            # reuse the existing web build
+  scripts\e2e.ps1 -Isolated           # next to a running application or demo
 #>
 [CmdletBinding()]
 param(
     [ValidateSet('', 'portable', 'docker')]
     [string]$Engine = '',
-    [switch]$NoBuild
+    [switch]$NoBuild,
+    # Own ports, build directory and run directory; see the description.
+    [switch]$Isolated
 )
+$callerRunDir = $env:GLOWLABS_RUN_DIR
+if ($Isolated) { $env:GLOWLABS_RUN_DIR = Join-Path (Split-Path -Parent $PSScriptRoot) '.run\isolated' }
 . "$PSScriptRoot\_common.ps1"
 
 $database = 'glowlabs_e2e'
 $storage  = Join-Path $RunDir 'e2e-storage'
-$overrides = "GLOWLABS_DB_NAME=$database;GLOWLABS_STORAGE_ROOT=$storage;GLOWLABS_UPLOAD_MAX_BYTES=1048576;GLOWLABS_PROXY_JSON_MAX_BYTES=65536;GLOWLABS_SNAPSHOT_STEP_DELAY_MS=0"
+# The deterministic fake provider is switched on for this disposable stack only.
+$overrides = "GLOWLABS_DB_NAME=$database;GLOWLABS_STORAGE_ROOT=$storage;GLOWLABS_UPLOAD_MAX_BYTES=1048576;GLOWLABS_PROXY_JSON_MAX_BYTES=65536;GLOWLABS_SNAPSHOT_STEP_DELAY_MS=0;GLOWLABS_AI_PROVIDER=fake"
 if ($Engine) { $overrides += ";GLOWLABS_DB_ENGINE=$Engine" }
+if ($Isolated) {
+    $overrides += ';GLOWLABS_API_PORT=8200;GLOWLABS_WEB_PORT=3200;GLOWLABS_WEB_DIST_DIR=.next-isolated'
+    $overrides += ';GLOWLABS_ALLOWED_ORIGINS=http://127.0.0.1:3200,http://localhost:3200'
+}
 # Keep overrides the caller already set for this process (for example another
 # database port while Windows has reserved the configured one); ours win.
 $callerOverrides = $env:GLOWLABS_TEST_OVERRIDES
@@ -68,4 +82,5 @@ try {
         & "$PSScriptRoot\db.ps1" stop
     }
     $env:GLOWLABS_TEST_OVERRIDES = $callerOverrides
+    $env:GLOWLABS_RUN_DIR = $callerRunDir
 }

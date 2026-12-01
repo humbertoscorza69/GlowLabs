@@ -7,6 +7,9 @@ $ErrorActionPreference = 'Stop'
 $script:RepoRoot   = Split-Path -Parent $PSScriptRoot
 $script:EnvFile    = Join-Path $RepoRoot '.env'
 $script:RunDir     = Join-Path $RepoRoot '.run'
+# A second, isolated stack (scripts\e2e.ps1 -Isolated) keeps its PID files and
+# logs apart from the application's, so stopping one never stops the other.
+if ($env:GLOWLABS_RUN_DIR) { $script:RunDir = $env:GLOWLABS_RUN_DIR }
 $script:LogDir     = Join-Path $RunDir 'logs'
 $script:LocalDir   = Join-Path $RepoRoot '.local'
 $script:PgHome     = Join-Path $LocalDir 'pgsql'

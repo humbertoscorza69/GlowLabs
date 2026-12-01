@@ -28,7 +28,8 @@ param(
 
 $database = 'glowlabs_demo'
 $storage  = Join-Path $RunDir 'demo-storage'
-$overrides = "GLOWLABS_DB_NAME=$database;GLOWLABS_STORAGE_ROOT=$storage;GLOWLABS_SNAPSHOT_STEP_DELAY_MS=0"
+# The deterministic fake provider is switched on for this disposable stack only.
+$overrides = "GLOWLABS_DB_NAME=$database;GLOWLABS_STORAGE_ROOT=$storage;GLOWLABS_SNAPSHOT_STEP_DELAY_MS=0;GLOWLABS_AI_PROVIDER=fake"
 if ($Engine) { $overrides += ";GLOWLABS_DB_ENGINE=$Engine" }
 # Keep overrides the caller already set (for example another database port).
 $callerOverrides = $env:GLOWLABS_TEST_OVERRIDES
@@ -64,6 +65,9 @@ try {
     Write-Host ''
     Write-Host "== VS-01 demo on database '$database' =="
     Invoke-Native $VenvPython @((Join-Path $PSScriptRoot 'demo_vs01.py'))
+    Write-Host ''
+    Write-Host '== Offline provider slice (F2-01): synthetic jobs with the fake provider =='
+    Invoke-Native $VenvPython @((Join-Path $PSScriptRoot 'demo_f201.py'))
     $passed = $true
 } finally {
     if ($started -and $KeepRunning -and $passed) {
