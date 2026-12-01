@@ -74,7 +74,11 @@ switch ("$engine/$Action") {
         if (Test-PortListening $port) { throw "Port $port is already in use by another process." }
         # Start-Process (not the call operator): the server must not inherit this
         # script's output handles, or a caller capturing output waits forever.
-        $pgCtlArgs = "-D `"$PgData`" -l `"$(Join-Path $LogDir 'postgres.log')`" -w -t 60 start"
+        # The port is passed explicitly so GLOWLABS_DB_PORT is what decides it,
+        # also when it differs from the value written into postgresql.conf at
+        # init time (for example a process-level override while Windows has
+        # reserved the configured port).
+        $pgCtlArgs = "-D `"$PgData`" -l `"$(Join-Path $LogDir 'postgres.log')`" -o `"-p $port`" -w -t 60 start"
         $proc = Start-Process -FilePath (Join-Path $PgBin 'pg_ctl.exe') -ArgumentList $pgCtlArgs `
             -WindowStyle Hidden -PassThru
         $proc.WaitForExit()

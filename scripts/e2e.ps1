@@ -27,6 +27,10 @@ $database = 'glowlabs_e2e'
 $storage  = Join-Path $RunDir 'e2e-storage'
 $overrides = "GLOWLABS_DB_NAME=$database;GLOWLABS_STORAGE_ROOT=$storage;GLOWLABS_UPLOAD_MAX_BYTES=1048576;GLOWLABS_PROXY_JSON_MAX_BYTES=65536;GLOWLABS_SNAPSHOT_STEP_DELAY_MS=0"
 if ($Engine) { $overrides += ";GLOWLABS_DB_ENGINE=$Engine" }
+# Keep overrides the caller already set for this process (for example another
+# database port while Windows has reserved the configured one); ours win.
+$callerOverrides = $env:GLOWLABS_TEST_OVERRIDES
+if ($callerOverrides) { $overrides = "$callerOverrides;$overrides" }
 $env:GLOWLABS_TEST_OVERRIDES = $overrides
 $env:VIRTUAL_ENV = $null
 
@@ -63,5 +67,5 @@ try {
     } elseif (-not $databaseWasRunning -and (Test-PortListening ([int](Get-GlowSetting (Read-GlowEnv) 'GLOWLABS_DB_PORT' '55432')))) {
         & "$PSScriptRoot\db.ps1" stop
     }
-    $env:GLOWLABS_TEST_OVERRIDES = $null
+    $env:GLOWLABS_TEST_OVERRIDES = $callerOverrides
 }
