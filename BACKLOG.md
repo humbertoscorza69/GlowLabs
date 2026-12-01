@@ -1,5 +1,12 @@
 # Backlog ejecutable
 
+## Codex review — 2026-12-01
+
+F1-03 requires corrections **ACC-R1 (P1)** and **ACC-R2 (P2)** before
+acceptance. See [account review](docs/reviews/2026-12-01-accounts.md).
+The portable run passed 356 backend and 14 web unit tests plus typecheck.
+The two new account probes failed. VS-01 remains open.
+
 ## Foundation slices — 2026-12-01 (Claude Code): REVIEW, awaiting Codex
 
 Evidence: [docs/sessions/2026-12-01-02.md](docs/sessions/2026-12-01-02.md).

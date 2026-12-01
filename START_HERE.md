@@ -1,5 +1,12 @@
 # Inicio de sesión Codex
 
+## Latest review — 2026-12-01
+
+Codex reviewed `4717ef4` and requested two account corrections before
+accepting F1-03. See [findings and evidence](docs/reviews/2026-12-01-accounts.md).
+The application databases remain at the reported revision 0008. The review
+used a temporary loopback port because Windows excluded the configured port.
+
 ## Current state — 2026-12-01, session 02 (Claude Code): new slices await review
 
 Read [docs/sessions/2026-12-01-02.md](docs/sessions/2026-12-01-02.md) first;
