@@ -1,0 +1,78 @@
+{
+  "_comment": "Proposed fixtures for F2-01 (docs/proposals/f2-01-ai-provider.md). Synthetic. Nothing here describes a real provider.",
+  "task_kind": "structured_summary",
+  "schema_version": "structured_summary.v1",
+  "output_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["title", "points", "synthetic"],
+    "properties": {
+      "title": {"type": "string", "minLength": 1, "maxLength": 80},
+      "points": {"type": "array", "minItems": 1, "maxItems": 5, "items": {"type": "string", "minLength": 1, "maxLength": 200}},
+      "synthetic": {"const": true}
+    }
+  },
+  "brand_fixture": {"slug": "cafe-lumen", "name": "Café Lumen", "industry": "Specialty coffee"},
+  "cases": [
+    {
+      "id": "ok",
+      "input": {"fake_behavior": "ok"},
+      "provider_output": {"title": "Café Lumen: Specialty coffee", "points": ["name: Café Lumen", "industry: Specialty coffee"], "synthetic": true},
+      "job_status": "succeeded",
+      "usage": {"provider": "fake", "model": "fake-deterministic-1", "usage_source": "provider_reported", "input_tokens": 42, "output_tokens": 17, "tokens_null_reason": null, "cost_amount": null, "cost_null_reason": "not_applicable_subscription"}
+    },
+    {
+      "id": "ok_usage_unavailable",
+      "input": {"fake_behavior": "ok_usage_unavailable"},
+      "provider_output": {"title": "Café Lumen: Specialty coffee", "points": ["name: Café Lumen", "industry: Specialty coffee"], "synthetic": true},
+      "job_status": "succeeded",
+      "usage": {"provider": "fake", "model": "fake-deterministic-1", "usage_source": "not_reported", "input_tokens": null, "output_tokens": null, "tokens_null_reason": "provider_did_not_report", "cost_amount": null, "cost_null_reason": "provider_did_not_report"}
+    },
+    {
+      "id": "invalid_json",
+      "input": {"fake_behavior": "invalid_json"},
+      "provider_output_raw": "Sure! Here is the summary: {title: ",
+      "job_status": "failed",
+      "error": {"code": "invalid_output", "retryable": false},
+      "result_stored": false,
+      "usage": {"input_tokens": null, "output_tokens": null, "tokens_null_reason": "attempt_did_not_complete", "cost_amount": null, "cost_null_reason": "attempt_did_not_complete"}
+    },
+    {
+      "id": "schema_mismatch",
+      "input": {"fake_behavior": "schema_mismatch"},
+      "provider_output": {"title": "", "points": [], "synthetic": true, "extra": "not allowed"},
+      "job_status": "failed",
+      "error": {"code": "invalid_output", "retryable": false},
+      "result_stored": false
+    },
+    {
+      "id": "timeout",
+      "input": {"fake_behavior": "timeout"},
+      "deadline_seconds": 1,
+      "attempt_error": {"code": "provider_timeout", "retryable": true},
+      "job_status_after_max_attempts": "dead_letter",
+      "usage_rows": "one per attempt"
+    },
+    {
+      "id": "auth_required",
+      "input": {"fake_behavior": "auth_required"},
+      "job_status": "failed",
+      "error": {"code": "auth_required", "retryable": false},
+      "attempts": 1
+    },
+    {
+      "id": "rate_limited_then_ok",
+      "input": {"fake_behavior": "rate_limited", "fake_fail_attempts": 2, "fake_retry_after_seconds": 1},
+      "attempt_errors": [{"code": "rate_limited", "retryable": true}, {"code": "rate_limited", "retryable": true}],
+      "job_status": "succeeded",
+      "attempts": 3
+    },
+    {
+      "id": "cancelled",
+      "input": {"fake_behavior": "hang_until_cancelled"},
+      "action": "POST /orgs/{org}/jobs/{job}/cancel while running",
+      "job_status": "cancelled",
+      "usage": {"input_tokens": null, "output_tokens": null, "tokens_null_reason": "attempt_did_not_complete"}
+    }
+  ]
+}

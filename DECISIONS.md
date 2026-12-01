@@ -356,3 +356,16 @@ stored fingerprint to roles with `budget:read` (owner, admin). Legacy
 reservations are labelled as such instead of being presented as unique. The
 caller's `operation_key` and the fingerprint value stay internal. No schema
 change; nothing calls a provider or derives a charge.
+
+### ADR-025 — PROPOSED: provider interface and deterministic fake for F2-01 (specification only)
+
+Session 2026-12-01-04. [docs/proposals/f2-01-ai-provider.md](docs/proposals/f2-01-ai-provider.md).
+One `AIProvider` interface with `check_availability` and `execute`, typed
+errors (`auth_required`, `rate_limited`, `provider_timeout`,
+`invalid_output`, `provider_unavailable`, `cancelled`), usage that is `null`
+with a reason where unknown and maps onto the existing `usage_events`
+columns, a deterministic fake selected by the task input, and one synthetic
+job kind. Nothing is implemented: F2-01 depends on F1-07 and F0-08, which
+are open. Open questions are listed in the proposal. The fake says nothing
+about real providers; Claude Code with official OAuth remains the chosen
+integration for F2-02.
