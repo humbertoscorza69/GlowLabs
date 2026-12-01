@@ -1,6 +1,33 @@
 # Inicio de sesión Codex
 
-## Latest review — 2026-12-01: FND-R2b accepted by Codex
+## Current state — 2026-12-01, session 02 (Claude Code): new slices await review
+
+Read [docs/sessions/2026-12-01-02.md](docs/sessions/2026-12-01-02.md) first;
+it is written as checkpoints. Everything below this block is history.
+
+- **Accepted by Codex** (review of `b2cd3dc`): FND-R1, FND-R2, FND-R2a,
+  FND-R2b, FND-R3.
+- **New, implemented and tested, awaiting Codex review, not accepted:**
+  schema compatibility check at start (ADR-022, migration `0009`); members,
+  invitations and password change (ADR-023, migration `0010`,
+  [docs/accounts.md](docs/accounts.md)); provider operation identity in
+  reconciliation (ADR-024). The policies in ADR-023 are proposals the owner
+  has not approved.
+- **Tests** on portable PostgreSQL and on Docker Compose: backend 356,
+  typecheck, 14 web unit, Edge + Chrome 56, all review probes. Export and
+  restore, restart persistence and a second-checkout install (path with
+  spaces) were exercised on disposable data.
+- **Application databases:** both engines backed up (restore verified) and
+  upgraded from `0007` to `0008`, as the owner authorized. The code's schema
+  head is now `0010`, so `scripts\start.ps1` **refuses to start** until, per
+  engine, `scripts\backup.ps1` and `scripts\migrate.ps1` are run. That
+  upgrade was not authorized in this session and was not done.
+- **State:** services stopped, ports closed, `.env` unedited (engine
+  `portable`), branch `work/foundation-completion-2026-11-28` pushed, not
+  merged. **VS-01 is not complete**: real Safari, a clean-machine install, a
+  reboot test and the owner's open decisions remain.
+
+## Earlier review — 2026-12-01: FND-R2b accepted by Codex
 
 Follow-up of `b2cd3dc` found no new actionable issues in the correction scope.
 Independent portable validation: 309 backend tests, typecheck, 14 web unit

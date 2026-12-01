@@ -1,5 +1,25 @@
 # Backlog ejecutable
 
+## Foundation slices — 2026-12-01 (Claude Code): REVIEW, awaiting Codex
+
+Evidence: [docs/sessions/2026-12-01-02.md](docs/sessions/2026-12-01-02.md).
+Base `b2cd3dc` (accepted). "REVIEW" = implemented and tested by the
+implementer on Windows, **not independently accepted**. VS-01 is **not
+complete**. This table supersedes the statuses of the same IDs further down.
+
+| ID | Status | Done in this session | Still missing |
+| --- | --- | --- | --- |
+| F1-01 | REVIEW | Schema compatibility check at start (API, worker, `start.ps1`, `doctor.ps1`), migration `0009`, ADR-022; second checkout on this PC installed and run from a path with spaces; clear refusal for a non-ASCII path | Install on a clean machine; full stack from a non-ASCII path is not possible with portable PostgreSQL |
+| F1-02 | REVIEW | Migrations `0009`, `0010`; upgrade from `0009` with data and from empty; downgrade of `0010` refused once account records exist. Application databases backed up (restore verified) and upgraded `0007` to `0008` | `0009` and `0010` on the application databases: needs the owner's go-ahead (backup, then `scripts\migrate.ps1`) |
+| F1-03 | REVIEW | Members (list, role, revoke, restore), invitations (single use, expiring, by hand), self-service password change; API, database rules, web (EN/ES), 36 backend tests, 9 browser journeys per browser; ADR-023 | Owner decision on the proposed policies (ADR-023); password recovery, e-mail and administrator reset are deliberately not built |
+| F1-05 | REVIEW (partial) | Reconciliation shows the provider operation identity, scheme and fingerprint version (API and Budgets page), ADR-024 | As before: no real metered provider; rate cards, allocation, invoices are F2-05; provisional policies (ADR-014) |
+| F1-06 | REVIEW | Export, verify and restore re-run on disposable data on both engines with the new tables; restart persistence on both engines | Retention/deletion policy (F0-06); storage quota; restore on a second machine |
+| F1-07 | BLOCKED (partial) | Edge and Chrome: 56 browser tests on portable and on Compose | Real Safari; clean machine; reboot; Codex review; owner decisions |
+
+Suites, portable PostgreSQL and Docker Compose alike: backend 356 passed, web
+typecheck + 14 unit tests, Edge + Chrome 56 passed; all review probes pass.
+Schema head `0010`; application databases at `0008`.
+
 ## Codex follow-up — 2026-12-01: FND-R2b ACCEPTED
 
 Correction review of `b2cd3dc`: no new actionable findings. FND-R2b is accepted,

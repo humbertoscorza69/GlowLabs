@@ -406,6 +406,8 @@ first so the roles exist. Keep copies of backups on a different disk.
 | Login says too many attempts | Five failures per e-mail in five minutes are blocked. Wait, or restart the API (the counter is in memory). |
 | Web changes not visible | The production build is cached: `scripts\start.ps1 -Rebuild` (after `stop.ps1`), or use `-Dev`. |
 | `No Python at '...\AppData\Roaming\uv\python\...'` | The venv points to an interpreter another program installed in its own private copy of `%APPDATA%` (packaged desktop apps get one). Run `scripts\bootstrap.ps1`: it installs Python into `.local\python` and rebuilds the venv from the lockfile. `scripts\doctor.ps1` detects this. |
+| `Portable PostgreSQL cannot run from a folder whose path has characters outside ASCII` | PostgreSQL on Windows cannot initialize a database under a path with accents or other non-ASCII letters. Move the GlowLabs folder to a path with plain letters (spaces are fine), or use the Docker engine. |
+| `The system cannot find the path specified` during `pnpm install`, or files that cannot be deleted | The folder path is too long for Windows (dependencies nest deeply). Keep the GlowLabs folder path short, under about 100 characters. |
 | `uv not found` | Install uv for your user (<https://docs.astral.sh/uv/>). The Hermes copy is ignored on purpose. |
 | `failed to connect to the docker API at npipe:////./pipe/docker_engine` | Docker Desktop is installed but not running. Start it and wait for "Engine running". |
 | `docker` not recognized in a terminal opened before installing Docker Desktop | That terminal has an old `PATH`. The scripts find Docker anyway; open a new terminal to use `docker` by hand. |
