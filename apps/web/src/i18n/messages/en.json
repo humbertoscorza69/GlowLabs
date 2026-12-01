@@ -92,6 +92,9 @@
     "open": "Open {name}"
   },
   "jobs": {
+    "syntheticNotice": "Synthetic output from the built-in fake provider. No AI was used and nothing here is a real analysis.",
+    "summaryTitle": "Title",
+    "summaryPoints": "Points",
     "title": "Jobs",
     "snapshotTitle": "Brand snapshot",
     "snapshotHelp": "Validates the brand profile and stores a deterministic, versioned summary. No AI is used.",
@@ -125,7 +128,8 @@
     "usage": "Usage and cost"
   },
   "kinds": {
-    "brand_snapshot": "Brand snapshot"
+    "brand_snapshot": "Brand snapshot",
+    "structured_summary": "Structured summary (synthetic, fake provider)"
   },
   "status": {
     "queued": "Queued",
@@ -138,6 +142,8 @@
     "dead_letter": "Stopped after repeated failures"
   },
   "stages": {
+    "provider_call": "Calling the provider",
+    "validate_output": "Checking the output",
     "normalize": "Normalizing",
     "validate": "Validating",
     "assemble": "Assembling"
@@ -201,6 +207,11 @@
     "user.password_changed": "Password changed"
   },
   "usage": {
+    "provider": "Provider",
+    "requestedModel": "Requested model",
+    "reportedModel": "Reported model",
+    "notSpecified": "Not specified",
+    "notReported": "Not reported",
     "outcome": "Outcome",
     "duration": "Duration",
     "cpu": "CPU time",
@@ -218,11 +229,16 @@
     "abandoned": "Abandoned (worker stopped)"
   },
   "sources": {
+    "provider_reported": "Reported by the provider",
+    "not_reported": "Not reported by the provider",
     "worker_measured": "Measured by the worker",
     "queue_recovery": "Recorded by queue recovery",
     "migration_0003_backfill": "Reconstructed from the audit log"
   },
   "reasons": {
+    "provider_did_not_report": "the provider did not report it",
+    "not_applicable_subscription": "not billed per call (subscription)",
+    "attempt_did_not_complete": "the attempt did not complete",
     "no_ai_invocation": "no AI was used",
     "local_compute_not_metered": "local computing is not billed per job",
     "process_counters_unavailable": "the system did not report process counters",
@@ -255,6 +271,12 @@
     "attempt_timeout": "The job took too long and was stopped.",
     "worker_shutdown": "The worker was shut down while running this job.",
     "brand_not_found_job": "The brand no longer exists.",
+    "auth_required": "The AI provider needs to be signed in again.",
+    "rate_limited": "The AI provider asked to slow down.",
+    "provider_timeout": "The AI provider did not answer in time.",
+    "provider_unavailable": "The AI provider is not available.",
+    "invalid_output": "The AI provider returned output that did not match the expected format. It was discarded.",
+    "provider_not_configured": "No AI provider is configured for this kind of job.",
     "invalid_result": "The job produced an invalid result.",
     "unexpected_schema_version": "The job produced a result in an unexpected format.",
     "goal_not_found": "Goal not found.",
@@ -340,7 +362,9 @@
     "archive": "Archive",
     "archiveNamed": "Archive {name}",
     "timeframe": "Timeframe",
-    "actions": "Actions"
+    "actions": "Actions",
+    "baselineHelp": "Where the number is today. Example: 1,200 followers now, or a 2.5% engagement rate.",
+    "targetHelp": "Where it should be by the due date. Example: 1,500 followers, or a 4% engagement rate."
   },
   "goalTypes": {
     "awareness": "Awareness",

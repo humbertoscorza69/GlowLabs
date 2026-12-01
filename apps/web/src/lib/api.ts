@@ -48,11 +48,16 @@ export interface SnapshotIssue {
 }
 
 /** The contract types "result" as an open object; its shape depends on
- * "schema_version". This is the brand_snapshot.v1 part the UI reads. */
+ * "schema_version". These are the parts the UI reads: validation and
+ * completeness for brand_snapshot.v1; title, points and synthetic for
+ * structured_summary.v1. */
 export type JobResult = Omit<Schemas["JobResultOut"], "result"> & {
   result: {
-    validation: { status: string; issues: SnapshotIssue[] };
-    completeness: { percent: number };
+    validation?: { status: string; issues: SnapshotIssue[] };
+    completeness?: { percent: number };
+    title?: string;
+    points?: string[];
+    synthetic?: boolean;
     [key: string]: unknown;
   };
 };

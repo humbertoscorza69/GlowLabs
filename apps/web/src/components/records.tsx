@@ -44,6 +44,9 @@ export function UsageTable({ events, linkJobs }: { events: UsageEvent[]; linkJob
   const { t, tCode, format } = useLocale();
   const unknown = (reason: string | null) =>
     t("usage.unknownBecause", { reason: tCode("reasons", reason, "common.unknown") });
+  // Provider columns only where an AI provider was involved: the requested
+  // and the reported model are shown separately and never merged.
+  const withProvider = events.some((usage) => usage.provider !== null);
 
   return (
     <div className="table-wrap">
@@ -56,6 +59,13 @@ export function UsageTable({ events, linkJobs }: { events: UsageEvent[]; linkJob
             <th scope="col">{t("usage.duration")}</th>
             <th scope="col">{t("usage.cpu")}</th>
             <th scope="col">{t("usage.memory")}</th>
+            {withProvider && (
+              <>
+                <th scope="col">{t("usage.provider")}</th>
+                <th scope="col">{t("usage.requestedModel")}</th>
+                <th scope="col">{t("usage.reportedModel")}</th>
+              </>
+            )}
             <th scope="col">{t("usage.tokens")}</th>
             <th scope="col">{t("usage.cost")}</th>
           </tr>
@@ -83,6 +93,13 @@ export function UsageTable({ events, linkJobs }: { events: UsageEvent[]; linkJob
                   ? unknown(usage.resources_null_reason)
                   : format.bytes(usage.peak_memory_bytes)}
               </td>
+              {withProvider && (
+                <>
+                  <td>{usage.provider ?? "–"}</td>
+                  <td>{usage.requested_model ?? t("usage.notSpecified")}</td>
+                  <td>{usage.model ?? t("usage.notReported")}</td>
+                </>
+              )}
               <td>
                 {usage.input_tokens === null || usage.output_tokens === null
                   ? unknown(usage.tokens_null_reason)

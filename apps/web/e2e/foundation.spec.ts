@@ -65,6 +65,68 @@ test("goals: create, reject an inconsistent goal, edit and archive", async ({ pa
   await expect(page.getByRole("button", { name: "Create snapshot" })).toBeVisible();
 });
 
+test("goals: the unit follows the metric, in create and edit", async ({ page }) => {
+  await signIn(page, USERS.auroraOwner);
+  await openBrand(page, "Café Lumen");
+  const goals = section(page, "Goals");
+  const units = async () => goals.locator("#goal-unit option").evaluateAll((o) => o.map((e) => (e as HTMLOptionElement).value));
+  const fillDates = async () => {
+    await goals.locator("#goal-starts_on").fill("2027-01-01");
+    await goals.locator("#goal-due_on").fill("2027-03-31");
+  };
+
+  // Engagement rate cannot be a plain count; the form never offers it.
+  const percentName = `Engagement ${unique()}`;
+  await goals.locator("#goal-name").fill(percentName);
+  await goals.locator("#goal-goal_type").selectOption("engagement");
+  await goals.locator("#goal-unit").selectOption("count");
+  await goals.locator("#goal-metric").selectOption("engagement_rate");
+  expect(await units()).toEqual(["percent", "ratio"]);
+  await expect(goals.locator("#goal-unit")).toHaveValue("percent");
+  await expect(goals.locator("#goal-baseline_value-help")).toContainText("Where the number is today");
+  await expect(goals.locator("#goal-target_value")).toHaveAttribute("aria-describedby", "goal-target_value-help");
+  await goals.locator("#goal-baseline_value").fill("2.5");
+  await goals.locator("#goal-target_value").fill("4");
+  await fillDates();
+  await goals.getByRole("button", { name: "Create goal" }).click();
+  const percentRow = goals.getByRole("row", { name: new RegExp(percentName) });
+  await expect(percentRow).toBeVisible();
+
+  // Followers is a count again.
+  const countName = `Followers ${unique()}`;
+  await goals.locator("#goal-name").fill(countName);
+  await goals.locator("#goal-goal_type").selectOption("audience_growth");
+  await goals.locator("#goal-metric").selectOption("followers");
+  expect(await units()).toContain("count");
+  await goals.locator("#goal-unit").selectOption("count");
+  await goals.locator("#goal-baseline_value").fill("1200");
+  await goals.locator("#goal-target_value").fill("1500");
+  await fillDates();
+  await goals.getByRole("button", { name: "Create goal" }).click();
+  const countRow = goals.getByRole("row", { name: new RegExp(countName) });
+  await expect(countRow).toBeVisible();
+
+  // Edit keeps a valid stored unit, then follows the metric.
+  await goals.getByRole("button", { name: `Edit ${percentName}` }).click();
+  await expect(goals.locator("#goal-unit")).toHaveValue("percent");
+  await goals.locator("#goal-metric").selectOption("followers");
+  expect(await units()).toContain("count");
+  await expect(goals.locator("#goal-unit")).toHaveValue("percent");
+  await goals.locator("#goal-metric").selectOption("revenue");
+  expect(await units()).toEqual(["currency"]);
+  await expect(goals.locator("#goal-unit")).toHaveValue("currency");
+  await expect(goals.locator("#goal-currency")).toBeVisible();
+  await goals.locator("#goal-metric").selectOption("engagement_rate");
+  expect(await units()).toEqual(["percent", "ratio"]);
+  await expect(goals.locator("#goal-currency")).toHaveCount(0);
+  await goals.getByRole("button", { name: "Cancel" }).click();
+
+  for (const name of [percentName, countName]) {
+    await goals.getByRole("button", { name: `Archive ${name}` }).click();
+    await expect(goals.getByRole("row", { name: new RegExp(name) })).toHaveCount(0);
+  }
+});
+
 test("files: upload, download the same bytes, reject a disguised file", async ({ page, browser }) => {
   await signIn(page, USERS.auroraOwner);
   await openBrand(page, "Café Lumen");

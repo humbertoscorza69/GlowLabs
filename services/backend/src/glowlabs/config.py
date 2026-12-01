@@ -46,6 +46,10 @@ class Settings(BaseSettings):
     job_retry_base_seconds: float = 2.0
     snapshot_step_delay_ms: int = 0
 
+    # AI provider for provider-backed job kinds. Unset: such jobs are refused.
+    # The only accepted value is "fake" (deterministic, offline, synthetic).
+    ai_provider: str | None = None
+
     # How long an invitation link stays usable (1 hour to 30 days).
     invitation_ttl_hours: int = 72
 
@@ -62,6 +66,14 @@ class Settings(BaseSettings):
         # authorized change (remote access is out of scope for VS-01).
         if value not in LOOPBACK_HOSTS:
             raise ValueError("GLOWLABS_API_HOST must be a loopback address")
+        return value
+
+    @field_validator("ai_provider")
+    @classmethod
+    def _known_provider(cls, value: str | None) -> str | None:
+        value = (value or "").strip() or None
+        if value not in (None, "fake"):
+            raise ValueError('GLOWLABS_AI_PROVIDER must be unset or "fake"')
         return value
 
     @field_validator("invitation_ttl_hours")

@@ -10,13 +10,20 @@ from uuid import UUID
 from fastapi import APIRouter, Depends
 from sqlalchemy import text
 
-from glowlabs.api.deps import OrgContext, require_org
+from glowlabs.api.deps import AuthContext, OrgContext, require_org, require_session
 from glowlabs.api.errors import ApiError, not_found
 from glowlabs.api.schemas import GoalCreate, GoalList, GoalOut, GoalUpdate, VersionOnly
-from glowlabs.domain.goals import GOAL_FIELDS, goal_issues
+from glowlabs.api.schemas_out import GoalRules
+from glowlabs.domain.goals import GOAL_FIELDS, goal_issues, goal_rules
 from glowlabs.jobs.queue import audit
 
 router = APIRouter(prefix="/api/v1/orgs/{org_id}/brands/{brand_id}/goals", tags=["goals"])
+rules_router = APIRouter(prefix="/api/v1", tags=["goals"])
+
+
+@rules_router.get("/goal-rules", response_model=GoalRules)
+def get_goal_rules(_: AuthContext = Depends(require_session)) -> dict:
+    return goal_rules()
 
 
 def _require_brand(ctx: OrgContext, brand_id: UUID) -> None:

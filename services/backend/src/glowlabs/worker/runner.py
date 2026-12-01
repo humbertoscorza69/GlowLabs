@@ -11,6 +11,7 @@ as not measured rather than guessed.
 from __future__ import annotations
 
 import json
+import math
 import os
 import queue
 import subprocess
@@ -30,6 +31,8 @@ class RunOutcome:
     kind: str
     result: dict[str, Any] | None = None
     error: dict[str, Any] | None = None
+    # The handler's one ``usage`` line (provider kinds), already validated.
+    usage: dict[str, Any] | None = None
     pid: int | None = None
     tree_killed: bool = False
     survivors: int = 0
@@ -74,6 +77,63 @@ def _new_job_object():
         return None
 
 
+_USAGE_KEYS = frozenset({
+    "usage_source", "input_tokens", "output_tokens", "tokens_null_reason", "cost_amount",
+    "cost_currency", "cost_kind", "cost_null_reason", "reported_model",
+})
+
+
+def _text(value: Any, limit: int) -> bool:
+    return isinstance(value, str) and 1 <= len(value) <= limit
+
+
+def parse_usage(raw: Any) -> dict[str, Any] | None:
+    """Validate a handler's ``usage`` document. ``None`` if it is not usable:
+    a handler is never trusted to write the usage ledger unchecked."""
+    if not isinstance(raw, dict) or not set(raw) <= _USAGE_KEYS:
+        return None
+    usage = {key: raw.get(key) for key in _USAGE_KEYS}
+    if usage["usage_source"] not in ("provider_reported", "not_reported"):
+        return None
+    for key in ("input_tokens", "output_tokens"):
+        value = usage[key]
+        if value is not None and (isinstance(value, bool) or not isinstance(value, int) or value < 0):
+            return None
+    for key, limit in (("tokens_null_reason", 64), ("cost_null_reason", 64), ("reported_model", 120)):
+        if usage[key] is not None and not _text(usage[key], limit):
+            return None
+    tokens_known = usage["input_tokens"] is not None and usage["output_tokens"] is not None
+    if not tokens_known and usage["tokens_null_reason"] is None:
+        return None
+    cost = (usage["cost_amount"], usage["cost_currency"], usage["cost_kind"])
+    if all(value is None for value in cost):
+        if usage["cost_null_reason"] is None:
+            return None
+    else:
+        amount, currency, kind = cost
+        if not _text(amount, 30) or not _text(currency, 3) or kind not in ("actual", "estimated", "allocated"):
+            return None
+        try:
+            if not math.isfinite(float(amount)) or float(amount) < 0:
+                return None
+        except ValueError:
+            return None
+    return usage
+
+
+def _retry_after(message: dict[str, Any], error: dict[str, Any]) -> None:
+    """Copy a provider's minimum wait into ``error``. A value that cannot be
+    understood is flagged rather than dropped: the caller must not retry
+    earlier than a minimum it could not read."""
+    if "retry_after_seconds" not in message:
+        return
+    value = message["retry_after_seconds"]
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0:
+        error["retry_after_invalid"] = True
+    else:
+        error["retry_after_seconds"] = float(value)
+
+
 def _child_env() -> dict[str, str]:
     """The handler gets no GlowLabs configuration (database passwords etc.)."""
     env = {k: v for k, v in os.environ.items() if not k.upper().startswith("GLOWLABS_")}
@@ -116,6 +176,7 @@ def run_handler(
             job = None
 
     outcome = RunOutcome(kind="crashed", pid=proc.pid)
+    protocol_error = False
     lines: queue.Queue[str] = queue.Queue()
     stderr_chunks: list[str] = []
 
@@ -137,6 +198,7 @@ def run_handler(
         pass  # the child died before reading; handled as a crash below
 
     def drain() -> None:
+        nonlocal protocol_error
         while True:
             try:
                 line = lines.get_nowait()
@@ -159,6 +221,13 @@ def run_handler(
                     "code": str(message.get("code", "handler_error")),
                     "retryable": bool(message.get("retryable", False)),
                 }
+                _retry_after(message, outcome.error)
+            elif kind == "usage":
+                usage = parse_usage(message.get("usage"))
+                if usage is None or outcome.usage is not None:
+                    protocol_error = True  # malformed, or a second usage line
+                else:
+                    outcome.usage = usage
 
     stopped: str | None = None
     while proc.poll() is None:
@@ -192,7 +261,13 @@ def run_handler(
         if outcome.kind == "crashed":
             outcome.error = {"code": "handler_crashed", "retryable": True,
                              "exit_code": proc.returncode}
+        if protocol_error:
+            # Nothing the handler said about this attempt is used.
+            outcome.kind, outcome.result, outcome.usage = "error", None, None
+            outcome.error = {"code": "invalid_result", "retryable": False}
     else:
+        # The result of a stopped attempt is dropped. A usage line it already
+        # sent is kept: that provider call happened and was consumed.
         outcome.kind, outcome.result = stopped, None
         if stopped == "timeout":
             outcome.error = {"code": "attempt_timeout", "retryable": True}

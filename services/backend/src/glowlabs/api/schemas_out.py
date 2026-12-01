@@ -62,7 +62,9 @@ class JobOut(BaseModel):
     id: UUID
     organization_id: UUID
     brand_id: UUID
-    kind: Literal["brand_snapshot"]
+    kind: Literal["brand_snapshot", "structured_summary"]
+    # The validated input of the kind; ``{}`` for a kind that takes none.
+    input: dict[str, Any]
     schema_version: str
     status: JobStatus
     attempt: int
@@ -93,7 +95,8 @@ class JobList(BaseModel):
 class JobResultOut(BaseModel):
     job_id: UUID
     schema_version: str
-    # Shape defined by ``schema_version`` (see glowlabs.domain.snapshot).
+    # Shape defined by ``schema_version`` (see glowlabs.domain.snapshot and
+    # glowlabs.domain.summary).
     result: dict[str, Any]
     result_hash: str
     attempt: int
@@ -129,6 +132,9 @@ class UsageEventOut(BaseModel):
     peak_memory_bytes: int | None
     resources_null_reason: str | None
     provider: str | None
+    # What the caller asked for; null: no preference was expressed.
+    requested_model: str | None
+    # What the provider reported; null: it did not say, or did not answer.
     model: str | None
     input_tokens: int | None
     output_tokens: int | None
@@ -204,6 +210,14 @@ class InvitationAccepted(BaseModel):
     ok: bool
     organization_id: UUID
     role: Role
+
+
+class GoalRules(BaseModel):
+    """Allowed combinations for goals; the server still validates every goal."""
+
+    units_for_metric: dict[str, list[str]]
+    metrics_for_goal_type: dict[str, list[str]]
+    sources_for_metric: dict[str, list[str]]
 
 
 class Ok(BaseModel):

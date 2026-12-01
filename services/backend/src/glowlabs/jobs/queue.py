@@ -34,9 +34,16 @@ from uuid import UUID
 
 from sqlalchemy import Connection, text
 
+from glowlabs.domain import summary
 from glowlabs.domain.snapshot import SCHEMA_VERSION, sha256_hex
 
-JOB_KINDS = ("brand_snapshot",)
+from glowlabs.jobs.records import Usage, audit, record_usage  # noqa: F401  (re-exported)
+
+JOB_KINDS = ("brand_snapshot", summary.KIND)
+# Result schema of each kind.
+SCHEMA_VERSIONS = {"brand_snapshot": SCHEMA_VERSION, summary.KIND: summary.SCHEMA_VERSION}
+# Kinds whose attempt makes one AI provider call.
+PROVIDER_KINDS = frozenset({summary.KIND})
 TERMINAL = ("succeeded", "failed", "cancelled", "dead_letter")
 
 _ACTIVE = "'running', 'cancel_requested'"
@@ -72,49 +79,6 @@ class Claim:
         return {"job_id": self.job_id, "token": self.fencing_token, "worker": self.worker_id}
 
 
-@dataclass
-class Usage:
-    """Measured facts about one attempt. ``None`` means not measured."""
-
-    outcome: str
-    duration_ms: int | None = None
-    cpu_user_ms: int | None = None
-    cpu_system_ms: int | None = None
-    peak_memory_bytes: int | None = None
-    resources_null_reason: str | None = None
-
-
-def audit(
-    conn: Connection,
-    *,
-    org_id: UUID,
-    actor_label: str,
-    action: str,
-    entity_type: str,
-    entity_id: UUID | None,
-    actor_user_id: UUID | None = None,
-    job_id: UUID | None = None,
-    data: dict[str, Any] | None = None,
-) -> None:
-    conn.execute(
-        text(
-            "INSERT INTO audit_events (organization_id, actor_user_id, actor_label, action,"
-            " entity_type, entity_id, job_id, data)"
-            " VALUES (:org, :uid, :label, :action, :etype, :eid, :job, CAST(:data AS jsonb))"
-        ),
-        {
-            "org": org_id,
-            "uid": actor_user_id,
-            "label": actor_label,
-            "action": action,
-            "etype": entity_type,
-            "eid": entity_id,
-            "job": job_id,
-            "data": json.dumps(data or {}),
-        },
-    )
-
-
 # --- API side ---------------------------------------------------------------
 
 
@@ -127,16 +91,25 @@ def submit_job(
     idempotency_key: str,
     user_id: UUID,
     actor_label: str,
+    job_input: dict[str, Any] | None = None,
 ) -> tuple[dict[str, Any], bool]:
-    """Create a job once. Returns ``(job, created)``."""
-    request_hash = sha256_hex(
-        {"kind": kind, "brand_id": str(brand_id), "schema_version": SCHEMA_VERSION}
-    )
+    """Create a job once. Returns ``(job, created)``. ``job_input`` is the
+    already validated input of the kind; the caller never passes raw request
+    data."""
+    job_input = job_input or {}
+    schema_version = SCHEMA_VERSIONS[kind]
+    request: dict[str, Any] = {
+        "kind": kind, "brand_id": str(brand_id), "schema_version": schema_version,
+    }
+    if job_input:
+        # Only when present, so a job without input hashes as it always did.
+        request["input"] = job_input
+    request_hash = sha256_hex(request)
     row = conn.execute(
         text(
             "INSERT INTO jobs (organization_id, brand_id, kind, schema_version,"
-            " idempotency_key, request_hash, created_by)"
-            " VALUES (:org, :brand, :kind, :schema, :key, :hash, :uid)"
+            " idempotency_key, request_hash, created_by, input)"
+            " VALUES (:org, :brand, :kind, :schema, :key, :hash, :uid, CAST(:input AS jsonb))"
             " ON CONFLICT (organization_id, kind, idempotency_key) DO NOTHING"
             " RETURNING *"
         ),
@@ -144,10 +117,11 @@ def submit_job(
             "org": org_id,
             "brand": brand_id,
             "kind": kind,
-            "schema": SCHEMA_VERSION,
+            "schema": schema_version,
             "key": idempotency_key,
             "hash": request_hash,
             "uid": user_id,
+            "input": json.dumps(job_input, ensure_ascii=False),
         },
     ).mappings().first()
     if row is not None:
@@ -285,31 +259,6 @@ def report_progress(conn: Connection, claim: Claim, percent: int, stage: str | N
         raise StaleLeaseError()
 
 
-def _record_usage(conn: Connection, claim: Claim, usage: Usage) -> UUID:
-    return conn.execute(
-        text(
-            "INSERT INTO usage_events (organization_id, job_id, attempt, kind, outcome,"
-            " usage_source, duration_ms, cpu_user_ms, cpu_system_ms, peak_memory_bytes,"
-            " resources_null_reason, tokens_null_reason, cost_null_reason)"
-            " VALUES (:org, :job, :attempt, 'job_attempt', :outcome, 'worker_measured',"
-            " :duration, :cpu_user, :cpu_system, :rss, :res_reason,"
-            " 'no_ai_invocation', 'local_compute_not_metered')"
-            " RETURNING id"
-        ),
-        {
-            "org": claim.organization_id,
-            "job": claim.job_id,
-            "attempt": claim.attempt,
-            "outcome": usage.outcome,
-            "duration": usage.duration_ms,
-            "cpu_user": usage.cpu_user_ms,
-            "cpu_system": usage.cpu_system_ms,
-            "rss": usage.peak_memory_bytes,
-            "res_reason": usage.resources_null_reason,
-        },
-    ).scalar_one()
-
-
 def _finish(
     conn: Connection,
     claim: Claim,
@@ -335,7 +284,7 @@ def _finish(
     ).rowcount
     if not updated:
         raise StaleLeaseError()
-    usage_id = _record_usage(conn, claim, usage)
+    usage_id = record_usage(conn, claim, usage)
     audit(
         conn,
         org_id=claim.organization_id,
@@ -348,9 +297,16 @@ def _finish(
     )
 
 
-def complete(conn: Connection, claim: Claim, result: dict[str, Any], usage: Usage) -> str:
+def complete(
+    conn: Connection,
+    claim: Claim,
+    result: dict[str, Any],
+    usage: Usage,
+    schema_version: str | None = None,
+) -> str:
     """Commit the result. Only valid while the job is still ``running``: a
-    pending cancellation wins over a finished computation."""
+    pending cancellation wins over a finished computation. ``schema_version``
+    defaults to the one the result carries (the snapshot kind)."""
     result_hash = sha256_hex(result)
     _finish(
         conn,
@@ -371,7 +327,7 @@ def complete(conn: Connection, claim: Claim, result: dict[str, Any], usage: Usag
         {
             "job": claim.job_id,
             "org": claim.organization_id,
-            "schema": result["schema_version"],
+            "schema": schema_version or result["schema_version"],
             "result": json.dumps(result, ensure_ascii=False),
             "hash": result_hash,
             "attempt": claim.attempt,

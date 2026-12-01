@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, Query, Response
+from fastapi import APIRouter, Depends, Header, Query, Request, Response
 from sqlalchemy import text
 
 from glowlabs.api.deps import OrgContext, require_org
@@ -20,12 +20,12 @@ from glowlabs.api.schemas_out import (
     JobSubmitted,
     UsageEventList,
 )
-from glowlabs.jobs.queue import IdempotencyConflict, request_cancel, submit_job
+from glowlabs.jobs.queue import PROVIDER_KINDS, IdempotencyConflict, request_cancel, submit_job
 
 router = APIRouter(prefix="/api/v1/orgs/{org_id}", tags=["jobs"])
 
 _JOB_COLUMNS = (
-    "id, organization_id, brand_id, kind, schema_version, status, attempt, max_attempts,"
+    "id, organization_id, brand_id, kind, input, schema_version, status, attempt, max_attempts,"
     " progress, progress_stage, error, created_by, created_at, started_at, finished_at,"
     " cancel_requested_at"
 )
@@ -50,11 +50,27 @@ def _require_job(ctx: OrgContext, job_id: UUID) -> dict:
 @router.post("/jobs", response_model=JobSubmitted)
 def create_job(
     body: JobCreate,
+    request: Request,
     response: Response,
     idempotency_key: Annotated[str, Header(min_length=8, max_length=128)],
     ctx: OrgContext = Depends(require_org),
 ) -> dict:
     ctx.require("job:submit")
+    job_input: dict = {}
+    if body.kind in PROVIDER_KINDS:
+        if body.input is None:
+            raise ApiError(422, "validation_error", "This job kind needs an input.",
+                           details=[{"field": "input", "code": "missing"}])
+        # The only provider is the deterministic fake, and it must be switched
+        # on explicitly. Its simulated-outcome controls (``fake_*``) are part
+        # of this input, so they are unreachable under any other setting.
+        if request.app.state.settings.ai_provider != "fake":
+            raise ApiError(409, "provider_not_configured",
+                           "No AI provider is configured for this job kind.")
+        job_input = body.input.model_dump()
+    elif body.input is not None:
+        raise ApiError(422, "validation_error", "This job kind takes no input.",
+                       details=[{"field": "input", "code": "not_allowed_for_kind"}])
     brand = ctx.conn.execute(
         text("SELECT 1 FROM brands WHERE id = :id"), {"id": body.brand_id}
     ).scalar()
@@ -69,6 +85,7 @@ def create_job(
             idempotency_key=idempotency_key,
             user_id=ctx.user_id,
             actor_label=ctx.email,
+            job_input=job_input,
         )
     except IdempotencyConflict as exc:
         raise ApiError(

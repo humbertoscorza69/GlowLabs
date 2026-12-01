@@ -99,6 +99,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/goal-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Goal Rules */
+        get: operations["get_goal_rules_api_v1_goal_rules_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health": {
         parameters: {
             query?: never;
@@ -1033,6 +1050,24 @@ export interface components {
             /** Version */
             version: number;
         };
+        /**
+         * GoalRules
+         * @description Allowed combinations for goals; the server still validates every goal.
+         */
+        GoalRules: {
+            /** Metrics For Goal Type */
+            metrics_for_goal_type: {
+                [key: string]: string[];
+            };
+            /** Sources For Metric */
+            sources_for_metric: {
+                [key: string]: string[];
+            };
+            /** Units For Metric */
+            units_for_metric: {
+                [key: string]: string[];
+            };
+        };
         /** GoalUpdate */
         GoalUpdate: {
             /** Baseline Null Reason */
@@ -1248,11 +1283,15 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Input */
+            input: {
+                [key: string]: unknown;
+            };
             /**
              * Kind
-             * @constant
+             * @enum {string}
              */
-            kind: "brand_snapshot";
+            kind: "brand_snapshot" | "structured_summary";
             /** Max Attempts */
             max_attempts: number;
             /**
@@ -1281,11 +1320,12 @@ export interface components {
              * Format: uuid
              */
             brand_id: string;
+            input?: components["schemas"]["StructuredSummaryInput"] | null;
             /**
              * Kind
-             * @constant
+             * @enum {string}
              */
-            kind: "brand_snapshot";
+            kind: "brand_snapshot" | "structured_summary";
         };
         /** JobList */
         JobList: {
@@ -1324,11 +1364,15 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Input */
+            input: {
+                [key: string]: unknown;
+            };
             /**
              * Kind
-             * @constant
+             * @enum {string}
              */
-            kind: "brand_snapshot";
+            kind: "brand_snapshot" | "structured_summary";
             /** Max Attempts */
             max_attempts: number;
             /**
@@ -1407,11 +1451,15 @@ export interface components {
             id: string;
             /** Idempotent Replay */
             idempotent_replay: boolean;
+            /** Input */
+            input: {
+                [key: string]: unknown;
+            };
             /**
              * Kind
-             * @constant
+             * @enum {string}
              */
-            kind: "brand_snapshot";
+            kind: "brand_snapshot" | "structured_summary";
             /** Max Attempts */
             max_attempts: number;
             /**
@@ -1647,6 +1695,42 @@ export interface components {
              */
             resolution: "settled" | "released";
         };
+        /**
+         * StructuredSummaryInput
+         * @description Input of a ``structured_summary`` job. The ``fake_*`` fields are
+         *     simulated-outcome controls of the deterministic fake provider, for tests
+         *     and demos; they are accepted only while that provider is the configured
+         *     one and mean nothing to any other provider.
+         */
+        StructuredSummaryInput: {
+            /**
+             * Deadline Seconds
+             * @default 5
+             */
+            deadline_seconds: number;
+            /**
+             * Fake Behavior
+             * @enum {string}
+             */
+            fake_behavior: "ok" | "ok_usage_unavailable" | "invalid_json" | "schema_mismatch" | "timeout" | "auth_required" | "rate_limited" | "unavailable" | "hang";
+            /**
+             * Fake Fail Attempts
+             * @default 0
+             */
+            fake_fail_attempts: number;
+            /**
+             * Fake Report Model
+             * @default true
+             */
+            fake_report_model: boolean;
+            /**
+             * Fake Retry After Seconds
+             * @default 0
+             */
+            fake_retry_after_seconds: number;
+            /** Requested Model */
+            requested_model?: string | null;
+        };
         /** UsageEventList */
         UsageEventList: {
             /** Items */
@@ -1704,6 +1788,8 @@ export interface components {
             peak_memory_bytes: number | null;
             /** Provider */
             provider: string | null;
+            /** Requested Model */
+            requested_model: string | null;
             /** Resources Null Reason */
             resources_null_reason: string | null;
             /** Tokens Null Reason */
@@ -1872,6 +1958,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_goal_rules_api_v1_goal_rules_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoalRules"];
                 };
             };
         };

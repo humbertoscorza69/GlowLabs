@@ -114,6 +114,28 @@ def app(settings: Settings, app_engine: Engine):
 
 
 @pytest.fixture
+def provider_settings(settings: Settings) -> Settings:
+    """Settings with the deterministic fake provider switched on (F2-01)."""
+    return settings.model_copy(update={"ai_provider": "fake"})
+
+
+@pytest.fixture
+def provider_app(provider_settings: Settings, app_engine: Engine):
+    return create_app(provider_settings, app_engine)
+
+
+@pytest.fixture
+def palice(provider_app) -> "ApiClient":
+    """Owner of organization A on an app with the fake provider configured."""
+    return ApiClient(provider_app, "owner@aurora.test")
+
+
+@pytest.fixture
+def pbob(provider_app) -> "ApiClient":
+    return ApiClient(provider_app, "owner@boreal.test")
+
+
+@pytest.fixture
 def client_for(app) -> Callable[[str], ApiClient]:
     return lambda email: ApiClient(app, email)
 
@@ -163,4 +185,16 @@ def submit(client: ApiClient, org_id, brand_id, key: str | None = None):
         f"/api/v1/orgs/{org_id}/jobs",
         json={"kind": "brand_snapshot", "brand_id": str(brand_id)},
         headers={"Idempotency-Key": key or uuid.uuid4().hex},
+    )
+
+
+def submit_summary(client: ApiClient, org_id, brand_id, job_input: dict | None, key: str | None = None):
+    """Submit a ``structured_summary`` job; ``job_input=None`` omits the field."""
+    import uuid
+
+    body: dict[str, Any] = {"kind": "structured_summary", "brand_id": str(brand_id)}
+    if job_input is not None:
+        body["input"] = job_input
+    return client.post(
+        f"/api/v1/orgs/{org_id}/jobs", json=body, headers={"Idempotency-Key": key or uuid.uuid4().hex}
     )

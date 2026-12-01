@@ -1147,6 +1147,48 @@
         "title": "GoalOut",
         "type": "object"
       },
+      "GoalRules": {
+        "description": "Allowed combinations for goals; the server still validates every goal.",
+        "properties": {
+          "metrics_for_goal_type": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Metrics For Goal Type",
+            "type": "object"
+          },
+          "sources_for_metric": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Sources For Metric",
+            "type": "object"
+          },
+          "units_for_metric": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Units For Metric",
+            "type": "object"
+          }
+        },
+        "required": [
+          "units_for_metric",
+          "metrics_for_goal_type",
+          "sources_for_metric"
+        ],
+        "title": "GoalRules",
+        "type": "object"
+      },
       "GoalUpdate": {
         "additionalProperties": false,
         "properties": {
@@ -1813,8 +1855,16 @@
             "title": "Id",
             "type": "string"
           },
+          "input": {
+            "additionalProperties": true,
+            "title": "Input",
+            "type": "object"
+          },
           "kind": {
-            "const": "brand_snapshot",
+            "enum": [
+              "brand_snapshot",
+              "structured_summary"
+            ],
             "title": "Kind",
             "type": "string"
           },
@@ -1878,6 +1928,7 @@
           "organization_id",
           "brand_id",
           "kind",
+          "input",
           "schema_version",
           "status",
           "attempt",
@@ -1903,8 +1954,21 @@
             "title": "Brand Id",
             "type": "string"
           },
+          "input": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StructuredSummaryInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "kind": {
-            "const": "brand_snapshot",
+            "enum": [
+              "brand_snapshot",
+              "structured_summary"
+            ],
             "title": "Kind",
             "type": "string"
           }
@@ -1994,8 +2058,16 @@
             "title": "Id",
             "type": "string"
           },
+          "input": {
+            "additionalProperties": true,
+            "title": "Input",
+            "type": "object"
+          },
           "kind": {
-            "const": "brand_snapshot",
+            "enum": [
+              "brand_snapshot",
+              "structured_summary"
+            ],
             "title": "Kind",
             "type": "string"
           },
@@ -2059,6 +2131,7 @@
           "organization_id",
           "brand_id",
           "kind",
+          "input",
           "schema_version",
           "status",
           "attempt",
@@ -2182,8 +2255,16 @@
             "title": "Idempotent Replay",
             "type": "boolean"
           },
+          "input": {
+            "additionalProperties": true,
+            "title": "Input",
+            "type": "object"
+          },
           "kind": {
-            "const": "brand_snapshot",
+            "enum": [
+              "brand_snapshot",
+              "structured_summary"
+            ],
             "title": "Kind",
             "type": "string"
           },
@@ -2247,6 +2328,7 @@
           "organization_id",
           "brand_id",
           "kind",
+          "input",
           "schema_version",
           "status",
           "attempt",
@@ -2912,6 +2994,71 @@
         "title": "ReservationResolve",
         "type": "object"
       },
+      "StructuredSummaryInput": {
+        "additionalProperties": false,
+        "description": "Input of a ``structured_summary`` job. The ``fake_*`` fields are\nsimulated-outcome controls of the deterministic fake provider, for tests\nand demos; they are accepted only while that provider is the configured\none and mean nothing to any other provider.",
+        "properties": {
+          "deadline_seconds": {
+            "default": 5,
+            "maximum": 60.0,
+            "minimum": 1.0,
+            "title": "Deadline Seconds",
+            "type": "integer"
+          },
+          "fake_behavior": {
+            "enum": [
+              "ok",
+              "ok_usage_unavailable",
+              "invalid_json",
+              "schema_mismatch",
+              "timeout",
+              "auth_required",
+              "rate_limited",
+              "unavailable",
+              "hang"
+            ],
+            "title": "Fake Behavior",
+            "type": "string"
+          },
+          "fake_fail_attempts": {
+            "default": 0,
+            "maximum": 9.0,
+            "minimum": 0.0,
+            "title": "Fake Fail Attempts",
+            "type": "integer"
+          },
+          "fake_report_model": {
+            "default": true,
+            "title": "Fake Report Model",
+            "type": "boolean"
+          },
+          "fake_retry_after_seconds": {
+            "default": 0,
+            "maximum": 600.0,
+            "minimum": 0.0,
+            "title": "Fake Retry After Seconds",
+            "type": "integer"
+          },
+          "requested_model": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requested Model"
+          }
+        },
+        "required": [
+          "fake_behavior"
+        ],
+        "title": "StructuredSummaryInput",
+        "type": "object"
+      },
       "UsageEventList": {
         "properties": {
           "items": {
@@ -3099,6 +3246,17 @@
             ],
             "title": "Provider"
           },
+          "requested_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requested Model"
+          },
           "resources_null_reason": {
             "anyOf": [
               {
@@ -3140,6 +3298,7 @@
           "peak_memory_bytes",
           "resources_null_reason",
           "provider",
+          "requested_model",
           "model",
           "input_tokens",
           "output_tokens",
@@ -3385,6 +3544,27 @@
         "summary": "Change Password",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/v1/goal-rules": {
+      "get": {
+        "operationId": "get_goal_rules_api_v1_goal_rules_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalRules"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Goal Rules",
+        "tags": [
+          "goals"
         ]
       }
     },

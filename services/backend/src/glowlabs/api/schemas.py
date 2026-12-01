@@ -6,12 +6,12 @@ from __future__ import annotations
 
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from glowlabs.domain import goals
+from glowlabs.domain import goals, summary
 
 
 class _Strict(BaseModel):
@@ -81,9 +81,36 @@ class BrandUpdate(_Strict):
     instagram_handle: str | None = Field(default=None, max_length=31)
 
 
+JobKind = Literal["brand_snapshot", "structured_summary"]
+
+
+class StructuredSummaryInput(_Strict):
+    """Input of a ``structured_summary`` job. The ``fake_*`` fields are
+    simulated-outcome controls of the deterministic fake provider, for tests
+    and demos; they are accepted only while that provider is the configured
+    one and mean nothing to any other provider."""
+
+    fake_behavior: Literal[*summary.FAKE_BEHAVIORS]
+    fake_fail_attempts: int = Field(default=0, ge=0, le=9)
+    fake_retry_after_seconds: int = Field(default=0, ge=0, le=600)
+    fake_report_model: bool = True
+    # Recorded and passed through; not interpreted (no routing in this slice).
+    requested_model: str | None = Field(default=None, min_length=1, max_length=120)
+    deadline_seconds: int = Field(default=5, ge=1, le=60)
+
+
 class JobCreate(_Strict):
-    kind: Literal["brand_snapshot"]
+    kind: JobKind
     brand_id: UUID
+    # Required for ``structured_summary``; must be absent for ``brand_snapshot``.
+    input: StructuredSummaryInput | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _empty_input_is_absent(cls, data: Any) -> Any:
+        if isinstance(data, dict) and data.get("input") == {} and data.get("kind") == "brand_snapshot":
+            data = {key: value for key, value in data.items() if key != "input"}
+        return data
 
 
 # --- Brand goals -------------------------------------------------------------

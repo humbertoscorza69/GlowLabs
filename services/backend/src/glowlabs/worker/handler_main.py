@@ -5,9 +5,11 @@ job terminates real work (the process tree), not just a flag. It receives the
 task as one JSON document on stdin and writes JSON lines to stdout:
 
     {"type": "progress", "percent": 33, "stage": "normalize"}
+    {"type": "usage", "usage": {...}}                  (at most one; provider kinds)
     {"type": "result", "result": {...}}
-    {"type": "error", "code": "...", "retryable": false}
+    {"type": "error", "code": "...", "retryable": false, "retry_after_seconds": 2}
 
+``retry_after_seconds`` is optional: the minimum wait a provider asked for.
 It has no database access and no GlowLabs secrets in its environment.
 """
 
@@ -27,7 +29,12 @@ def emit(message: dict) -> None:
 
 def main() -> int:
     task = json.loads(sys.stdin.read())
-    if task.get("kind") != "brand_snapshot":
+    kind = task.get("kind")
+    if kind == "structured_summary":
+        from glowlabs.worker import summary_handler
+
+        return summary_handler.run(task, emit)
+    if kind != "brand_snapshot":
         emit({"type": "error", "code": "unknown_job_kind", "retryable": False})
         return 2
 

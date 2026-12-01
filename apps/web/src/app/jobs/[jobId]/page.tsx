@@ -66,6 +66,8 @@ export default function JobPage() {
   if (!membership) return <p className="notice">{t("common.noOrganization")}</p>;
 
   const validation = result?.result.validation;
+  const completeness = result?.result.completeness;
+  const summary = result?.schema_version === "structured_summary.v1" ? result.result : null;
 
   return (
     <>
@@ -135,13 +137,42 @@ export default function JobPage() {
             {!result && finished && job.status !== "succeeded" && (
               <p className="muted">{t("jobs.resultNone")}</p>
             )}
-            {result && validation && (
+            {result && summary && (
+              <>
+                {summary.synthetic === true && <p className="notice">{t("jobs.syntheticNotice")}</p>}
+                <dl className="facts">
+                  <dt>{t("jobs.summaryTitle")}</dt>
+                  <dd>{summary.title}</dd>
+                  <dt>{t("jobs.summaryPoints")}</dt>
+                  <dd>
+                    <ul>
+                      {(summary.points ?? []).map((point) => (
+                        <li key={point}>{point}</li>
+                      ))}
+                    </ul>
+                  </dd>
+                  <dt>{t("jobs.schemaVersion")}</dt>
+                  <dd>
+                    <code>{result.schema_version}</code>
+                  </dd>
+                  <dt>{t("jobs.resultHash")}</dt>
+                  <dd>
+                    <code>{result.result_hash}</code>
+                  </dd>
+                </dl>
+                <details>
+                  <summary>{t("jobs.rawJson")}</summary>
+                  <pre className="json">{JSON.stringify(result.result, null, 2)}</pre>
+                </details>
+              </>
+            )}
+            {result && validation && completeness && (
               <>
                 <dl className="facts">
                   <dt>{t("jobs.validationStatus")}</dt>
                   <dd>{tCode("validationStatus", validation.status)}</dd>
                   <dt>{t("jobs.completeness")}</dt>
-                  <dd>{format.percent(result.result.completeness.percent)}</dd>
+                  <dd>{format.percent(completeness.percent)}</dd>
                   <dt>{t("jobs.schemaVersion")}</dt>
                   <dd>
                     <code>{result.schema_version}</code>

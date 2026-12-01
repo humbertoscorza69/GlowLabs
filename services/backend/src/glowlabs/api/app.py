@@ -56,6 +56,7 @@ def create_app(settings: Settings | None = None, engine: Engine | None = None) -
     app.include_router(routes_auth.router)
     app.include_router(routes_brands.router)
     app.include_router(routes_goals.router)
+    app.include_router(routes_goals.rules_router)
     app.include_router(routes_jobs.router)
     app.include_router(routes_budgets.router)
     app.include_router(routes_assets.router)

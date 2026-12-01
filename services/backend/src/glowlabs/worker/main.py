@@ -27,6 +27,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from glowlabs.config import Settings, get_settings
 from glowlabs.db.engine import make_engine, tenant_tx
 from glowlabs.budgets import service as budgets
+from glowlabs.domain import summary
 from glowlabs.domain.snapshot import SCHEMA_VERSION
 from glowlabs.jobs import queue
 from glowlabs.jobs.queue import Claim, StaleLeaseError, Usage
@@ -36,12 +37,35 @@ logger = logging.getLogger("glowlabs.worker")
 
 DEFAULT_HANDLER = [sys.executable, "-X", "utf8", "-m", "glowlabs.worker.handler_main"]
 MAX_RETRY_DELAY_SECONDS = 300.0
+# The longest minimum wait a provider may ask for and still be retried. A
+# longer (or unreadable) one ends the retry sequence: see ``retry_plan``.
+MAX_HONORED_RETRY_AFTER_SECONDS = 3600.0
+ATTEMPT_DID_NOT_COMPLETE = "attempt_did_not_complete"
 BUDGET_SWEEP_SECONDS = 60.0
 
 _BRAND_FIELDS = (
     "id, organization_id, version, name, slug, industry, description, audience,"
     " primary_locale, website_url, instagram_handle"
 )
+
+
+def retry_plan(base_seconds: float, attempt: int, error: dict[str, Any]) -> tuple[float, str | None]:
+    """``(delay, terminated)`` for a retryable failure.
+
+    The local backoff is exponential and capped. A provider's minimum wait
+    (``retry_after_seconds``) is never shortened, cap or no cap: the delay is
+    the larger of the two. When that minimum is longer than this worker is
+    willing to keep a job waiting, or cannot be read, the retry sequence ends
+    (``terminated`` names why) instead of calling early."""
+    backoff = min(MAX_RETRY_DELAY_SECONDS, base_seconds * (2 ** (attempt - 1)))
+    if error.get("retry_after_invalid"):
+        return 0.0, "retry_after_invalid"
+    retry_after = error.get("retry_after_seconds")
+    if retry_after is None:
+        return backoff, None
+    if retry_after > MAX_HONORED_RETRY_AFTER_SECONDS:
+        return 0.0, "retry_after_exceeds_limit"
+    return max(backoff, float(retry_after)), None
 
 
 class Worker:
@@ -115,9 +139,20 @@ class Worker:
                 ),
                 {"job": claim.job_id},
             ).mappings().first()
-            kind = conn.execute(
-                text("SELECT kind FROM jobs WHERE id = :job"), {"job": claim.job_id}
-            ).scalar()
+            job = conn.execute(
+                text("SELECT kind, input FROM jobs WHERE id = :job"), {"job": claim.job_id}
+            ).mappings().one()
+        kind, job_input = job["kind"], dict(job["input"] or {})
+        # Provider facts of this attempt's usage row, known before anything runs.
+        provider = self.settings.ai_provider if kind in queue.PROVIDER_KINDS else None
+        base: dict[str, Any] = {}
+        if kind in queue.PROVIDER_KINDS:
+            base = {
+                "provider": provider,
+                "requested_model": job_input.get("requested_model"),
+                "tokens_null_reason": ATTEMPT_DID_NOT_COMPLETE,
+                "cost_null_reason": ATTEMPT_DID_NOT_COMPLETE,
+            }
 
         if brand is None:
             with tenant_tx(self.engine, org_id=claim.organization_id) as conn:
@@ -128,17 +163,34 @@ class Worker:
                     retryable=False,
                     retry_delay_seconds=0,
                     usage=Usage(outcome="failed", duration_ms=0,
-                                resources_null_reason="handler_not_started"),
+                                resources_null_reason="handler_not_started", **base),
+                )
+            return
+        if kind in queue.PROVIDER_KINDS and provider is None:
+            # Accepted while a provider was configured, run by a worker without one.
+            with tenant_tx(self.engine, org_id=claim.organization_id) as conn:
+                queue.fail_attempt(
+                    conn,
+                    claim,
+                    error={"code": "provider_not_configured", "retryable": False},
+                    retryable=False,
+                    retry_delay_seconds=0,
+                    usage=Usage(outcome="failed", duration_ms=0,
+                                resources_null_reason="handler_not_started", **base),
                 )
             return
 
         task = {
             "job_id": str(claim.job_id),
             "kind": kind,
-            "schema_version": SCHEMA_VERSION,
+            "schema_version": queue.SCHEMA_VERSIONS.get(kind, SCHEMA_VERSION),
             "brand": {k: (str(v) if isinstance(v, uuid.UUID) else v) for k, v in brand.items()},
             "step_delay_ms": self.settings.snapshot_step_delay_ms,
         }
+        if kind in queue.PROVIDER_KINDS:
+            # The handler has no configuration of its own: everything it may
+            # use travels in this document, and all of it belongs to this tenant.
+            task.update(attempt=claim.attempt, provider=provider, input=job_input)
 
         stop: dict[str, str | None] = {"reason": None}
         heartbeat_done = threading.Event()
@@ -173,7 +225,7 @@ class Worker:
             heartbeat_done.set()
             heartbeat.join(timeout=self.heartbeat_interval + 5)
 
-        self._commit(claim, outcome)
+        self._commit(claim, outcome, kind, base)
 
     def _heartbeat_loop(
         self, claim: Claim, stop: dict[str, str | None], done: threading.Event
@@ -195,7 +247,19 @@ class Worker:
                     stop["reason"] = stop["reason"] or "lost"
                     return
 
-    def _commit(self, claim: Claim, outcome: RunOutcome) -> None:
+    def _commit(
+        self,
+        claim: Claim,
+        outcome: RunOutcome,
+        kind: str = "brand_snapshot",
+        base: dict[str, Any] | None = None,
+    ) -> None:
+        provider_facts = dict(base or {})
+        if kind in queue.PROVIDER_KINDS and outcome.usage is not None:
+            # The provider answered: record what it reported, as it reported it.
+            reported = dict(outcome.usage)
+            provider_facts["model"] = reported.pop("reported_model")
+            provider_facts.update(reported)
         usage = Usage(
             outcome=outcome.kind,
             duration_ms=outcome.duration_ms,
@@ -203,6 +267,7 @@ class Worker:
             cpu_system_ms=outcome.cpu_system_ms,
             peak_memory_bytes=outcome.peak_memory_bytes,
             resources_null_reason=outcome.resources_null_reason,
+            **provider_facts,
         )
         process_info: dict[str, Any] = {
             "pid": outcome.pid,
@@ -222,12 +287,16 @@ class Worker:
             return
 
         if outcome.kind == "result":
-            problem = self._validate_result(outcome.result)
+            problem = self._validate_result(outcome.result, kind)
+            if kind in queue.PROVIDER_KINDS and outcome.usage is None:
+                problem = "invalid_result"  # a provider result always states its usage
             if problem is None:
                 usage.outcome = "succeeded"
                 try:
                     with tenant_tx(self.engine, org_id=claim.organization_id) as conn:
-                        queue.complete(conn, claim, outcome.result, usage)
+                        queue.complete(
+                            conn, claim, outcome.result, usage, queue.SCHEMA_VERSIONS[kind]
+                        )
                     return
                 except StaleLeaseError:
                     # Either ownership is gone, or cancellation arrived just
@@ -246,10 +315,13 @@ class Worker:
         if outcome.kind == "shutdown":
             error = {"code": "worker_shutdown", "retryable": True}
         usage.outcome = "failed"
-        delay = 0.0 if outcome.kind == "shutdown" else min(
-            MAX_RETRY_DELAY_SECONDS,
-            self.settings.job_retry_base_seconds * (2 ** (claim.attempt - 1)),
-        )
+        delay = 0.0
+        if outcome.kind != "shutdown" and error.get("retryable"):
+            delay, terminated = retry_plan(self.settings.job_retry_base_seconds, claim.attempt, error)
+            if terminated:
+                # Calling again before the provider's minimum is not an option,
+                # and neither is waiting that long: the sequence ends here.
+                error = {**error, "retryable": False, "retry_terminated": terminated}
         with tenant_tx(self.engine, org_id=claim.organization_id) as conn:
             status = queue.fail_attempt(
                 conn,
@@ -262,10 +334,12 @@ class Worker:
         logger.info("job %s attempt %s -> %s (%s)", claim.job_id, claim.attempt, status, error["code"])
 
     @staticmethod
-    def _validate_result(result: dict[str, Any] | None) -> str | None:
+    def _validate_result(result: dict[str, Any] | None, kind: str = "brand_snapshot") -> str | None:
         """Never trust handler output blindly."""
         if not isinstance(result, dict):
             return "invalid_result"
+        if kind == summary.KIND:
+            return "invalid_result" if summary.output_problem(result) else None
         if result.get("schema_version") != SCHEMA_VERSION:
             return "unexpected_schema_version"
         for key in ("brand", "validation", "completeness", "profile_hash"):

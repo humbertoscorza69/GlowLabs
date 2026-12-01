@@ -30,6 +30,15 @@ EXISTING = ("users", "organizations", "memberships", "brands", "jobs", "job_resu
 _COLUMNS_AT_0003 = {
     "users": "id, email, display_name, password_hash, is_active, created_at",
     "memberships": "organization_id, user_id, role, created_at",
+    # 0012 added jobs.input and usage_events.requested_model.
+    "jobs": "id, organization_id, brand_id, kind, schema_version, status, idempotency_key,"
+            " request_hash, attempt, max_attempts, fencing_token, lease_owner, lease_expires_at,"
+            " run_after, progress, progress_stage, error, created_by, created_at, started_at,"
+            " finished_at, cancel_requested_at",
+    "usage_events": "id, organization_id, job_id, attempt, kind, outcome, usage_source, duration_ms,"
+                    " cpu_user_ms, cpu_system_ms, peak_memory_bytes, resources_null_reason, provider,"
+                    " model, input_tokens, output_tokens, tokens_null_reason, cost_amount,"
+                    " cost_currency, cost_kind, cost_null_reason, created_at",
 }
 
 

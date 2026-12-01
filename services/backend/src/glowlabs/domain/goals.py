@@ -51,6 +51,27 @@ GOAL_FIELDS = (
 )
 
 
+def goal_rules() -> dict[str, dict[str, list[str]]]:
+    """The rules above as data, in the order the client should offer them.
+
+    Derived from the same constants ``goal_issues`` uses, so the two cannot drift.
+    """
+    return {
+        "units_for_metric": {
+            m: [u for u in UNITS if m not in UNITS_FOR_METRIC or u in UNITS_FOR_METRIC[m]]
+            for m in METRICS
+        },
+        "metrics_for_goal_type": {
+            g: [m for m in METRICS if g not in METRICS_FOR_GOAL_TYPE or m in METRICS_FOR_GOAL_TYPE[g]]
+            for g in GOAL_TYPES
+        },
+        "sources_for_metric": {
+            m: [s for s in DATA_SOURCES if not (m in OUTCOME_METRICS and s in ENGAGEMENT_ONLY_SOURCES)]
+            for m in METRICS
+        },
+    }
+
+
 def goal_issues(goal: dict[str, Any]) -> list[dict[str, str]]:
     """Cross-field problems of a complete goal, as ``{field, code}`` items."""
     issues: list[dict[str, str]] = []

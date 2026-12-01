@@ -4,6 +4,7 @@ import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { ErrorMessage } from "@/components/ui";
 import { useLocale } from "@/i18n/LocaleProvider";
 import { type Goal, api } from "@/lib/api";
+import { type GoalRules, reconcileUnit, unitsFor } from "@/lib/goal-rules";
 
 const GOAL_TYPES = ["awareness", "engagement", "audience_growth", "traffic", "leads", "sales", "retention", "other"];
 const METRICS = [
@@ -60,6 +61,7 @@ export function GoalsSection({ orgId, brandId, canWrite }: { orgId: string; bran
   const [editing, setEditing] = useState<Goal | null>(null);
   const [form, setForm] = useState<FormState>(EMPTY);
   const [busy, setBusy] = useState(false);
+  const [rules, setRules] = useState<GoalRules | null>(null);
 
   const load = useCallback(() => {
     api<{ items: Goal[] }>(base)
@@ -70,9 +72,18 @@ export function GoalsSection({ orgId, brandId, canWrite }: { orgId: string; bran
       .catch(setError);
   }, [base]);
   useEffect(load, [load]);
+  // Rules only narrow the choices; if they fail to load every unit is offered and the server validates.
+  useEffect(() => {
+    api<GoalRules>("/goal-rules").then(setRules).catch(() => setRules(null));
+  }, []);
 
   const set = (name: string) => (event: { target: { value: string } }) =>
     setForm((current) => ({ ...current, [name]: event.target.value }));
+
+  const setMetric = (event: { target: { value: string } }) => {
+    const metric = event.target.value;
+    setForm((current) => ({ ...current, metric, unit: reconcileUnit(rules, metric, current.unit, UNITS) }));
+  };
 
   function startEdit(goal: Goal | null) {
     setEditing(goal);
@@ -108,10 +119,10 @@ export function GoalsSection({ orgId, brandId, canWrite }: { orgId: string; bran
     if (goal.unit === "currency" && goal.currency) return format.currency(value, goal.currency);
     return goal.unit === "percent" ? format.percent(Number(value)) : format.number(Number(value));
   };
-  const select = (name: string, options: string[], section: string) => (
+  const select = (name: string, options: string[], section: string, onChange = set(name)) => (
     <div className="field">
       <label htmlFor={`goal-${name}`}>{t(`fields.${name}`)}</label>
-      <select id={`goal-${name}`} value={form[name]} onChange={set(name)}>
+      <select id={`goal-${name}`} value={form[name]} onChange={onChange}>
         {options.map((option) => (
           <option key={option} value={option}>
             {t(`${section}.${option}`)}
@@ -120,10 +131,16 @@ export function GoalsSection({ orgId, brandId, canWrite }: { orgId: string; bran
       </select>
     </div>
   );
-  const input = (name: string, type: string, required = false, extra: Record<string, string> = {}) => (
+  const input = (name: string, type: string, required = false, extra: Record<string, string> = {}, help?: string) => (
     <div className="field">
       <label htmlFor={`goal-${name}`}>{t(`fields.${name}`)}</label>
-      <input id={`goal-${name}`} type={type} value={form[name]} onChange={set(name)} required={required} {...extra} />
+      <input id={`goal-${name}`} type={type} value={form[name]} onChange={set(name)} required={required}
+             aria-describedby={help ? `goal-${name}-help` : undefined} {...extra} />
+      {help && (
+        <small id={`goal-${name}-help`} className="muted">
+          {t(help)}
+        </small>
+      )}
     </div>
   );
 
@@ -192,15 +209,15 @@ export function GoalsSection({ orgId, brandId, canWrite }: { orgId: string; bran
           <div className="form-grid">
             {input("name", "text", true)}
             {select("goal_type", GOAL_TYPES, "goalTypes")}
-            {select("metric", METRICS, "metrics")}
+            {select("metric", METRICS, "metrics", setMetric)}
             {form.metric === "custom" && input("metric_label", "text", true)}
             {select("data_source", DATA_SOURCES, "dataSources")}
-            {select("unit", UNITS, "units")}
+            {select("unit", unitsFor(rules, form.metric, UNITS), "units")}
             {form.unit === "currency" && input("currency", "text", true, { maxLength: "3", placeholder: "EUR" })}
             {select("direction", DIRECTIONS, "directions")}
-            {input("baseline_value", "number", false, { min: "0", step: "any" })}
+            {input("baseline_value", "number", false, { min: "0", step: "any" }, "goals.baselineHelp")}
             {form.baseline_value.trim() === "" && select("baseline_null_reason", BASELINE_REASONS, "baselineReasons")}
-            {input("target_value", "number", true, { min: "0", step: "any" })}
+            {input("target_value", "number", true, { min: "0", step: "any" }, "goals.targetHelp")}
             {input("starts_on", "date", true)}
             {input("due_on", "date", true)}
             {editing && select("status", EDIT_STATUSES, "goalStatus")}
