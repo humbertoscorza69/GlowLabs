@@ -1,5 +1,23 @@
 # Registro de decisiones
 
+## Product direction — 2026-12-01: managed Apify and client-authorized Meta
+
+The owner intends to include Apify-backed research in future GlowLabs
+subscriptions. GlowLabs operators manage the provider credential internally;
+customers do not supply an Apify account or token. Plan for server-side
+secret storage and rotation, tenant-scoped metering and limits, and a
+customer-visible usage allowance. Keep internal provider costs separate
+from customer allowances. Prices, included amounts, renewal rules and
+future plan tiers remain open. No commercial billing in the current MVP.
+
+For Meta, an authorized GlowLabs operator should be able to generate a
+connection link for a specific client brand and deliver it manually. An
+authorized client can also initiate the flow from their own dashboard.
+The client grants access on Meta. The callback must bind consent to the
+intended organization and brand. Publication still requires human approval.
+Verify official provider requirements before implementation. This decision
+does not authorize live provider calls, spending or deployment.
+
 ## ADR-009 — ACEPTADO: alcance operativo definitivo para el piloto
 
 El propietario confirma: su PC Windows será el servidor; la socia accede solo por navegador con login. Se ELIMINA la instalación local macOS, no se aplaza. No se realizan builds, scripts POSIX, CI ni despliegue específicos Linux en este alcance. El sistema de un futuro servidor se decidirá aparte. Las menciones anteriores a estas plataformas son históricas y quedan sustituidas por esta decisión. Se mantienen modularidad, backup/export y pruebas de cliente Safari/Chrome.
