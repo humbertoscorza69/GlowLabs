@@ -1,260 +1,352 @@
 # F2-01 proposal — AI provider interface and deterministic fake
 
-Status: **proposal for review, nothing implemented.** Written in session
-2026-12-01-04. Fixtures: [f2-01-fixtures.json](f2-01-fixtures.json).
+Status: **proposal, version 2, ready for implementation review. Nothing is
+implemented.** Version 1 (session 2026-12-01-04) and its review against the
+code (session -05, gaps G1 to G13) are folded into this text; the gap
+numbers are kept as cross-references. Fixtures:
+[f2-01-fixtures.json](f2-01-fixtures.json). Decision record: ADR-025.
 
-## Why this is a proposal and not code
+## Gate
 
-`BACKLOG.md` lists F2-01 as depending on **F1-07** and **F0-08**, and every
-task of a phase also depends on the exit gate of the previous phase.
-
-| Dependency | State on 2026-12-01 | Blocks |
-| --- | --- | --- |
-| F1-07 (VS-01 integrated and accepted) | BLOCKED (partial): real Safari, clean-machine install, reboot, owner decisions | starting phase 2 implementation |
-| F0-08 (AI plans, execution principal, terms of use) | BLOCKED: needs the owner | anything that touches a real provider (F2-02); not the fake |
-
-The fake itself needs nothing from F0-08. If the owner or Codex decides that
-the offline part of F2-01 may start before VS-01 closes, this document is
-the specification to build from; the acceptance cases below are written so
-they can become tests one to one.
+`BACKLOG.md`: F2-01 depends on **F1-07** (VS-01 accepted; open: real Safari,
+clean machine, reboot, owner decisions) and **F0-08** (AI plans and
+execution principal; blocked on the owner). The slice below is offline and
+needs nothing from F0-08, but it is phase 2 work. **It starts only when the
+owner or the reviewer says the offline part may start before VS-01 closes.**
 
 ## Scope
 
 In: one provider interface, typed errors, a deterministic fake, one
-synthetic structured task run as a job, usage recorded with `null` plus a
-reason where unknown, tenant scoping.
+synthetic job kind, usage recorded with `null` plus a reason where unknown,
+requested and reported model as two separate optional fields, tenant scope.
 
-Out (own slices): real adapters and anything that starts a CLI (F2-02),
-skills registry and model routing (F2-03), memory and context building
-(F2-04), rate cards and cost allocation (F2-05), the editing engine.
+Out, each in its own slice: real adapters and anything that starts a CLI
+(F2-02), skills and model routing (F2-03), memory and context (F2-04), rate
+cards and allocation (F2-05), the editing engine.
 
-Nothing in this slice starts a provider process, reads a CLI's files or
-tokens, or reaches the network. Claude Code with official OAuth stays the
-chosen integration for tests in F2-02; this proposal does not reopen that.
-**A green fake proves the platform's handling of each outcome, not anything
-about a real provider's behaviour.**
+Hard limits of this slice: no runtime provider other than the fake; Claude
+Code and Codex are not invoked as application providers; no CLI credential
+or token is read; no network, no paid call. Claude Code with official OAuth
+stays the chosen integration for F2-02. **A green fake shows how the
+platform handles each outcome. It says nothing about any real provider.**
 
-## Interface
+## Contracts today (verified at `4be1b2b`) and what changes
 
-Python, in a new package `glowlabs.providers`. Names follow
-`CONTRACTS_DRAFT.md` (`AIProvider`, `ProviderTask v1`).
+| Area | Today | Change |
+| --- | --- | --- |
+| Job kinds | `jobs.kind CHECK (kind IN ('brand_snapshot'))`; `JOB_KINDS`, `JobCreate.kind`, `JobOut.kind` the same literal (G1) | add `structured_summary` everywhere |
+| Job input | none: a job has `brand_id` and `request_hash` (G2) | `jobs.input jsonb NOT NULL DEFAULT '{}'`, validated per kind, at most 8 KiB, part of `request_hash` |
+| Result validation | `Worker._validate_result` checks snapshot keys for every job (G3) | one validator per kind |
+| Usage per attempt | one `usage_events` row, `kind = 'job_attempt'`, `UNIQUE (job_id, attempt, kind)`; `_record_usage` writes `usage_source = 'worker_measured'`, `tokens_null_reason = 'no_ai_invocation'`, `cost_null_reason = 'local_compute_not_metered'` and no provider, model, tokens or cost (G4, G5) | `Usage` carries the provider fields; **one provider call per attempt, folded into that row**; the snapshot kind writes exactly what it writes today |
+| Models | one column `usage_events.model` (G6) | `model` is the **reported** model; new nullable `requested_model` |
+| Handler protocol | JSON lines `progress`, `result`, `error {code, retryable}` (G7) | optional `usage` line; optional `retry_after_seconds` on `error` |
+| Retry delay | `job_retry_base_seconds * 2^(attempt-1)`, capped at 300 s (G8) | `max(backoff, retry_after_seconds)`, same cap |
+| Timeouts | worker kills the process tree at `job_attempt_timeout_seconds`, error `attempt_timeout` (G9) | provider deadline is inside the handler and must be shorter; `attempt_timeout` stays the backstop |
+| Cancellation | API sets `cancel_requested`; the worker kills the process tree and writes `cancelled` with a usage row; a persisted cancellation wins over any failure (G10) | unchanged; the provider is never asked to cancel |
+| Handler environment | every `GLOWLABS_*` variable removed; no database access (G11) | unchanged; the provider name travels in the task document |
+| Attempts | each attempt is a new process (G12) | fake behaviour depends on `attempt`, never on memory |
+| Failure outcomes | not retryable: `failed`; retryable with attempts left: `retry_wait`; exhausted: `dead_letter`, keeping the last attempt's error | unchanged |
+| Web labels | `reasons.*`, `errors.*`, `kinds.*` in English and Spanish (G13) | new identifiers get both languages |
+
+## Interface (`glowlabs.providers`, new package)
 
 ```python
 class AIProvider(Protocol):
-    name: str                                   # stable identifier, e.g. "fake"
+    name: str                                   # "fake" in this slice
 
     def check_availability(self) -> Availability: ...
-    def execute(self, task: ProviderTask, cancel: CancelSignal) -> ProviderResult: ...
+    def execute(self, task: ProviderTask) -> ProviderResult: ...
 ```
 
-`list_models`, `auth_guidance` and a separate `cancel_task` from the draft
-contract are deliberately left for F2-02: the fake has no model catalogue to
-verify and no authentication flow, and inventing them would be a claim about
-providers. Cancellation is a signal passed into `execute`, because the
-platform already cancels by terminating the handler's process tree.
+`list_models`, `auth_guidance` and `cancel_task` from `CONTRACTS_DRAFT.md`
+are left to F2-02: the fake has no catalogue and no sign-in, and the
+platform cancels by ending the handler process, not by asking the provider.
+`execute` is synchronous and is bounded by `task.deadline_seconds`.
 
-### `Availability`
-
-| Field | Type | Meaning |
-| --- | --- | --- |
-| `installed` | bool | the provider can be reached at all |
-| `version` | str or null | as reported; null when unknown |
-| `authenticated` | bool or null | null when it cannot be determined without executing |
-| `capabilities` | list of str | e.g. `["structured_output"]` |
-| `evidence` | str | how this was determined (never a secret) |
+`Availability`: `installed: bool`, `version: str | None`,
+`authenticated: bool | None` (null: cannot be known without executing),
+`capabilities: list[str]`, `evidence: str` (never a secret).
 
 ### `ProviderTask` v1
 
 | Field | Type | Rule |
 | --- | --- | --- |
 | `schema_version` | `"provider_task.v1"` | |
-| `organization_id` | UUID | from the job, never from the request body |
-| `job_id`, `attempt` | UUID, int | correlation with the queue |
-| `task_kind` | str | allow-listed; the first one is `structured_summary` |
-| `input` | JSON object | validated against the task kind's input schema; data of this tenant only |
-| `output_schema` | JSON Schema | the shape the result must have |
-| `requested_model` | str or null | recorded as requested; not interpreted here |
-| `deadline_seconds` | int | upper bound for `execute` |
-| `principal_ref` | str | a non-secret reference to who runs it; never a token |
-
-No free-form instructions select the operation: `task_kind` does.
+| `organization_id` | UUID | from the claimed job, never from a request body |
+| `job_id`, `attempt` | UUID, int | from the claim |
+| `task_kind` | str | allow-listed; first one `structured_summary` |
+| `input` | object | the job's validated input plus the brand row of this organization; nothing of another tenant |
+| `output_schema` | JSON Schema | what the output must match |
+| `requested_model` | str or null | optional; see "Models" |
+| `deadline_seconds` | int | shorter than the attempt timeout |
+| `principal_ref` | str | non-secret label of who runs it (`"fake"`); never a token |
 
 ### `ProviderResult`
 
-| Field | Type | Rule |
-| --- | --- | --- |
-| `output` | JSON value | **untrusted** until validated against `output_schema` by the platform |
-| `reported_model` | str or null | what the provider said it used; stored separately from `requested_model` |
-| `usage` | `ProviderUsage` | see below |
+`output` (any JSON, **untrusted** until the handler validates it against
+`output_schema`), `reported_model: str | None`, `usage: ProviderUsage`.
 
-### `ProviderUsage`: unknown is `null` with a reason
+### `ProviderUsage`
 
 | Field | Type |
 | --- | --- |
+| `usage_source` | str: `provider_reported` or `not_reported` |
 | `input_tokens`, `output_tokens` | int or null |
-| `tokens_null_reason` | str or null: required when either token count is null |
-| `cost_amount`, `cost_currency`, `cost_kind` | decimal string / ISO code / `actual`, `estimated`, `allocated`, or all null |
-| `cost_null_reason` | str or null: required when `cost_amount` is null |
-| `usage_source` | str: who reported it, e.g. `provider_reported`, `not_reported` |
+| `tokens_null_reason` | str or null; required when either count is null |
+| `cost_amount`, `cost_currency`, `cost_kind` | all set or all null |
+| `cost_null_reason` | str or null; required when `cost_amount` is null |
 
-This maps onto the existing `usage_events` columns (`provider`, `model`,
-`input_tokens`, `output_tokens`, `tokens_null_reason`, `cost_*`,
-`cost_null_reason`, `usage_source`) and their check constraints, which
-already refuse a missing value without a reason. No zero is ever written for
-an unknown. Proposed reason identifiers: `provider_did_not_report`,
+It maps one to one onto `usage_events` and satisfies its existing
+constraints (`usage_tokens_known_or_reason`, `usage_cost_known_or_reason`).
+A zero is only ever written when a provider reported zero.
+
+Reason identifiers introduced: `provider_did_not_report`,
 `not_applicable_subscription`, `attempt_did_not_complete`.
+
+### Models: requested and reported are separate, both optional
+
+| | Stored in | Null means |
+| --- | --- | --- |
+| requested | `jobs.input.requested_model` (what was asked) and `usage_events.requested_model` (per attempt) | the caller expressed no preference |
+| reported | `usage_events.model` | the provider did not say what it used, or the attempt did not complete |
+
+Rules: neither is derived from the other; a difference between them is
+normal and is recorded, never corrected; neither has a "reason" column (a
+null model is not a measurement that failed, it is information nobody
+gave). No routing happens in this slice: `requested_model` is recorded and
+passed through, not interpreted.
+
+Fake behaviour:
+
+| `requested_model` | `fake_report_model` (input, default `true`) | Fake does | Recorded |
+| --- | --- | --- | --- |
+| absent or null | true | runs normally | requested null, reported `fake-deterministic-1` |
+| `"anything"` | true | runs normally; it does not check or honour the name | requested `"anything"`, reported `fake-deterministic-1` (they differ: expected) |
+| absent or null | false | runs normally | both null |
+| `"anything"` | false | runs normally | requested `"anything"`, reported null |
+| any | any, and the provider raised an error or the process was killed (timeout, cancellation) | — | requested as given, reported null |
+| any | true, and the provider answered but its output was rejected (`invalid_json`, `schema_mismatch`) | answered | requested as given, reported `fake-deterministic-1`: the provider did report it |
+
+`requested_model` is a free string of 1 to 120 characters in this slice
+(there is no catalogue to validate against yet).
 
 ### Typed errors
 
-All derive from `ProviderError(code, retryable, detail)`; `detail` never
-contains task input or output.
+`ProviderError(code, retryable, detail)`; `detail` never contains task input
+or output.
 
-| Error | `code` | Retryable | Job outcome |
-| --- | --- | --- | --- |
-| `ProviderAuthRequired` | `auth_required` | no | `failed`; the operator must sign in to the provider |
-| `ProviderRateLimited` | `rate_limited` | yes, after `retry_after_seconds` when given | `retry_wait`, bounded by `max_attempts` |
-| `ProviderTimeout` | `provider_timeout` | yes | `retry_wait`, bounded |
-| `ProviderMalformedOutput` | `invalid_output` | no | `failed`; the raw output is not stored as a result |
-| `ProviderUnavailable` | `provider_unavailable` | yes | `retry_wait`, bounded |
-| `ProviderCancelled` | `cancelled` | no | `cancelled` |
+| Error | `code` | Retryable | Handler line | Job |
+| --- | --- | --- | --- | --- |
+| `ProviderAuthRequired` | `auth_required` | no | `error` | `failed` |
+| `ProviderRateLimited` | `rate_limited` | yes | `error` with `retry_after_seconds` | `retry_wait` then as attempts allow |
+| `ProviderTimeout` | `provider_timeout` | yes | `error` | `retry_wait`, finally `dead_letter` |
+| `ProviderUnavailable` | `provider_unavailable` | yes | `error` | `retry_wait`, finally `dead_letter` |
+| `ProviderMalformedOutput` | `invalid_output` | no | `error` | `failed`; output not stored |
 
-Output that parses but does not match `output_schema` is the platform's
-finding, raised as `invalid_output` too: the handler validates, the provider
-is not trusted to.
+Output that parses but does not match `output_schema` is found by the
+handler and reported as `invalid_output` as well. There is no
+`ProviderCancelled`: a cancelled attempt is a killed process (G10).
 
 ## The fake
 
-`FakeProvider(script)`, deterministic, no clock, no randomness, no I/O. The
-script maps a marker in the task input (`input.fake_behavior`) to a
-behaviour, so one job request selects one case and the same request always
-gives the same outcome:
+`FakeProvider`: no clock except the deadline wait, no randomness, no file,
+no socket, no child process. Its behaviour is a pure function of
+`task.input` and `task.attempt`.
 
-| `fake_behavior` | Behaviour |
+| `input.fake_behavior` | Behaviour |
 | --- | --- |
-| `ok` | returns an output valid for the schema, derived from the input by a pure function; usage fully reported |
-| `ok_usage_unavailable` | same output; token counts and cost null with `provider_did_not_report` |
+| `ok` | output derived from the brand by a pure function; usage reported with the constant token counts 42 and 17 (**constants of the fake, not a count of anything**); cost null, reason `not_applicable_subscription` |
+| `ok_usage_unavailable` | same output; tokens and cost null, reason `provider_did_not_report`, `usage_source = not_reported` |
 | `invalid_json` | returns text that is not JSON |
-| `schema_mismatch` | returns JSON that violates `output_schema` |
-| `timeout` | blocks until the deadline or the cancel signal, then raises `ProviderTimeout` |
+| `schema_mismatch` | returns JSON that violates the schema |
+| `timeout` | waits `deadline_seconds`, raises `ProviderTimeout` |
 | `auth_required` | raises `ProviderAuthRequired` |
-| `rate_limited` | raises `ProviderRateLimited(retry_after_seconds=N)` for the first K attempts, then behaves as `ok` |
-| `hang_until_cancelled` | blocks until the cancel signal, then raises `ProviderCancelled` |
+| `rate_limited` | raises `ProviderRateLimited(retry_after_seconds = input.fake_retry_after_seconds)` while `attempt <= input.fake_fail_attempts`; afterwards behaves as `ok` |
+| `unavailable` | raises `ProviderUnavailable` on every attempt |
+| `hang` | waits until the process is killed (used for cancellation and for the attempt-timeout backstop) |
 
-The fake is selected by configuration (`GLOWLABS_AI_PROVIDER=fake`, the only
-accepted value in this slice) and is the only provider that exists. It is a
-test and development device; it must be impossible to mistake its output for
-a real model's: `reported_model` is `fake-deterministic-1` and every result
-carries `"synthetic": true`.
+Every successful output carries `"synthetic": true`.
 
-## The one synthetic task
+Selection: setting `GLOWLABS_AI_PROVIDER`, accepted values: unset or `fake`.
+The **worker** reads it and writes `"provider": "fake"` into the task
+document it sends to the handler (G11). With the setting unset, submitting a
+`structured_summary` job is refused by the API with `409
+provider_not_configured`; nothing is queued. The setting is unset by
+default, so an installation that does nothing behaves exactly as today.
 
-Job kind `structured_summary` (new value next to `brand_snapshot`), schema
-version `structured_summary.v1`. Input: a brand of the caller's organization
-and a `fake_behavior`. Output schema: `{title: string (1..80), points: array
-of 1..5 strings, synthetic: true}`. The handler child process builds the
-`ProviderTask`, calls the provider, validates the output, and reports result
-and usage through the existing handler protocol (JSON lines on stdout),
-extended with a `usage` message. The handler still has no database access;
-the worker writes result and usage in one transaction as today.
+## The synthetic job kind
 
-Budgets: this slice reserves nothing. Connecting metered execution
-(`run_metered`) to providers is F2-02/F2-05, where prices exist.
+`structured_summary`, schema version `structured_summary.v1`.
+
+Request: `POST /orgs/{org}/jobs` with `kind`, `brand_id` and `input`:
+
+| `input` field | Type | Default |
+| --- | --- | --- |
+| `fake_behavior` | one of the nine values above | required |
+| `fake_fail_attempts` | int 0 to 9 | 0 |
+| `fake_retry_after_seconds` | int 0 to 600 | 0 |
+| `fake_report_model` | bool | true |
+| `requested_model` | string 1 to 120, or null | null |
+| `deadline_seconds` | int 1 to 60 | 5 |
+
+Unknown fields are rejected, as everywhere. For `brand_snapshot`, `input`
+must be absent or `{}`. The `fake_*` fields exist because the only provider
+is the fake; they are refused when another provider is selected (F2-02).
+
+Output schema: `{title: string 1..80, points: 1..5 strings of 1..200,
+synthetic: true}`, no other properties.
+
+The handler builds the `ProviderTask`, calls the provider, validates the
+output, and emits `usage` then `result`, or `usage` (when known) then
+`error`. It still has no database access. The worker writes result and usage
+in one transaction, as today. When no `usage` line arrived (killed, crashed,
+timed out outside), the worker writes the row itself: provider name from the
+task, requested model from the job input, reported model null, tokens and
+cost null with reason `attempt_did_not_complete`.
+
+Permissions: `job:submit`, `job:read`, `job:cancel` as today. No budget is
+reserved (metered execution is F2-02/F2-05). No new page: the existing job
+page shows any kind; it gains labels only.
+
+## Implementation sequence
+
+Six steps, each mergeable and green on its own. S1 to S3 touch no provider
+code and change no behaviour of the existing kind.
+
+### S1 — schema and job input
+
+- Migration `0012` (next free number at the time), additive:
+  widen the `jobs.kind` check to the two kinds; `jobs.input jsonb NOT NULL
+  DEFAULT '{}'` with `CHECK (jsonb_typeof(input) = 'object' AND
+  octet_length(input::text) <= 8192)`; `usage_events.requested_model text`
+  (nullable, length check 1..120). No data change: existing jobs get `{}`,
+  existing usage rows get null.
+- Downgrade (ADR-021): refused, changing nothing, while a job of the new
+  kind, a non-empty `input` or a non-null `requested_model` exists; otherwise
+  restores `0011` exactly.
+- `queue.submit_job` takes `input`; `request_hash` covers it (canonical
+  JSON), so the same idempotency key with a different input is
+  `idempotency_key_reused`, as it is today for a different brand.
+- API: `JobCreate.input`, per-kind validation; `JobOut.input`;
+  `provider_not_configured`. Contract and generated types regenerated.
+- Depends on: nothing. Application databases: another migration to apply
+  after `0011`, with the same backup-first procedure.
+- Tests: migration from `0011` with jobs and usage rows (rows unchanged,
+  defaults applied) and from empty; downgrade refused / allowed; input
+  validation per kind (unknown field, oversize, wrong type, input on a
+  snapshot job); idempotent replay with same and different input; tenant B
+  cannot submit for A's brand or read A's job input; snapshot suite
+  unchanged.
+
+### S2 — usage contract
+
+- `queue.Usage` gains `provider`, `requested_model`, `model`,
+  `usage_source`, `input_tokens`, `output_tokens`, `tokens_null_reason`,
+  `cost_amount`, `cost_currency`, `cost_kind`, `cost_null_reason`, with
+  defaults that reproduce today's row for the snapshot kind.
+  `_record_usage` writes them. `UsageEventOut` gains `requested_model`.
+- Depends on: S1 (column).
+- Tests: snapshot usage rows byte-identical to before for every outcome
+  (succeeded, failed, cancelled, abandoned); database constraints refuse a
+  null without a reason through the new path too; API shows both model
+  fields; tenant isolation of usage unchanged.
+
+### S3 — handler protocol and worker
+
+- `runner`: accepts at most one `usage` line per attempt (a second one is a
+  protocol error: `invalid_result`); `error.retry_after_seconds` (number,
+  0..3600) optional.
+- `Worker`: validator chosen by job kind; retry delay
+  `min(300, max(backoff, retry_after_seconds))`; provider name and job input
+  put into the task document; worker-written usage when the handler sent
+  none.
+- Depends on: S2.
+- Tests, with test handlers in `tests/backend/handlers` (no provider yet):
+  usage line recorded; two usage lines rejected; malformed usage line
+  rejected; retry delay honours `retry_after_seconds` and the cap; a killed
+  handler gets the worker-written row; existing recovery, cancellation and
+  timeout tests unchanged.
+
+### S4 — provider package and fake
+
+- `glowlabs.providers`: the protocol, dataclasses, errors, `FakeProvider`,
+  `get_provider(name)` with exactly one entry.
+- Depends on: nothing at runtime (pure Python); logically after S1 to S3.
+- Tests, unit level: every behaviour in the table for attempts 1 to 4; the
+  four model combinations; determinism (same task, same result, byte for
+  byte); with `socket.socket`, `subprocess.Popen` and `open` patched to
+  raise, every behaviour still works; the fake reads no environment
+  variable.
+
+### S5 — the job kind end to end
+
+- `handler_main` dispatches on kind; `structured_summary` handler as
+  described; `domain` module for the schema and the pure output function.
+- Depends on: S1 to S4.
+- Tests: acceptance cases 1 to 14 below, through the API with a real worker
+  process, on portable PostgreSQL and on Docker Compose.
+
+### S6 — contract, labels, documentation
+
+- English and Spanish labels: `kinds.structured_summary`; reasons
+  `provider_did_not_report`, `not_applicable_subscription`,
+  `attempt_did_not_complete`; errors `auth_required`, `rate_limited`,
+  `provider_timeout`, `provider_unavailable`, `invalid_output`,
+  `provider_not_configured`. Usage panel shows "Requested model" and
+  "Reported model", each "Not specified" / "Not reported" when null.
+- `.env.example` (`GLOWLABS_AI_PROVIDER`, commented out), README, a
+  `docs/providers.md`, upgrade notes for `0012`.
+- Depends on: S5.
+- Tests: catalog parity test; one browser journey per browser that opens a
+  finished `structured_summary` job (submitted through the API) and reads
+  the usage panel in both languages; contract drift check.
 
 ## Acceptance cases
 
-Each is one job submitted through the API as tenant A unless stated; "usage"
-means the `usage_events` row of the attempt. Fixtures name the exact inputs
-and expected values.
+One job submitted through the API as tenant A unless stated. "Usage" is the
+`usage_events` row of the attempt. Exact inputs and expected values are in
+the fixtures file; case ids match.
 
 | # | Case | Expected |
 | --- | --- | --- |
-| 1 | `ok` | job `succeeded`; result equals the fixture exactly; result validates against the schema; usage has provider `fake`, model `fake-deterministic-1`, token counts as in the fixture, no null reasons for tokens |
-| 2 | `ok` twice | identical result hash both times |
-| 3 | `ok_usage_unavailable` | job `succeeded`; `input_tokens`, `output_tokens`, `cost_amount` are null; `tokens_null_reason` and `cost_null_reason` are `provider_did_not_report`; nothing is zero |
-| 4 | `invalid_json` | job `failed` with `invalid_output`, not retried; no `job_results` row; usage row exists with tokens null and reason `attempt_did_not_complete` |
-| 5 | `schema_mismatch` | as 4; the mismatching output is not stored anywhere |
-| 6 | `timeout` | attempt ends with `provider_timeout`; job goes to `retry_wait` and, after `max_attempts`, to `dead_letter`; one usage row per attempt |
-| 7 | `auth_required` | job `failed` with `auth_required` after one attempt; no retry; the error says nothing about credentials beyond the code |
-| 8 | `rate_limited` then success | first K attempts end in `retry_wait` with `rate_limited`; attempt K+1 succeeds; retry delay is at least `retry_after_seconds`; attempts never exceed `max_attempts` |
-| 9 | cancellation | job on `hang_until_cancelled` is cancelled through the API; job `cancelled`; the handler process tree is gone; usage row with duration and tokens null with a reason |
-| 10 | tenant scope | tenant B cannot read A's job, result or usage (404); a job of B naming A's brand is refused; the `ProviderTask` built for A contains no row of B (asserted on the task object) |
-| 11 | no external effects | with the network unreachable and no provider CLI on `PATH` the whole suite passes; the fake opens no socket and starts no process (asserted by patching `socket.socket` and `subprocess.Popen` to fail) |
-| 12 | secrets | no environment variable of GlowLabs or of any provider is passed to the fake; nothing under a user profile is read (asserted by patching `open` for paths outside the test directory) |
-| 13 | contract | the OpenAPI contract and generated web types are regenerated; a job of the new kind is shown by the existing job page (result JSON, usage with unknown values labelled as unknown) in English and Spanish |
+| 1 | `ok` | job `succeeded`; result equals the fixture; usage: provider `fake`, reported model `fake-deterministic-1`, requested model null, tokens 42 / 17, `tokens_null_reason` null, cost null with `not_applicable_subscription`, `usage_source` `provider_reported`, duration measured |
+| 2 | `ok` twice (two idempotency keys) | identical `result_hash` |
+| 3 | `ok_usage_unavailable` | `succeeded`; both token counts and cost null; both reasons `provider_did_not_report`; `usage_source` `not_reported`; no zero anywhere |
+| 4 | `invalid_json` | `failed`, error `invalid_output`, one attempt, no `job_results` row; usage as the provider reported it for the call (tokens null, `provider_did_not_report`) |
+| 5 | `schema_mismatch` | as 4; the rejected output is in no table, audit event or log |
+| 6 | `timeout`, `deadline_seconds` 1, `max_attempts` 3 | attempts 1 and 2 end `retry_wait` with `provider_timeout`; attempt 3 ends `dead_letter` whose error is still `provider_timeout`; three usage rows, tokens null with `attempt_did_not_complete` |
+| 7 | `auth_required` | `failed` after one attempt, error `auth_required`; error text contains no credential-related detail beyond the code |
+| 8 | `rate_limited`, fail 2 attempts, retry after 1 s | attempts 1 and 2 `retry_wait` with `rate_limited` and a scheduled delay of at least 1 s; attempt 3 `succeeded`; three usage rows |
+| 9 | `rate_limited`, fail 9 attempts | never more than `max_attempts` attempts; ends `dead_letter` with `rate_limited` |
+| 10 | `unavailable` | `retry_wait` then `dead_letter` with `provider_unavailable` |
+| 11 | cancellation: `hang`, then `POST .../cancel` while running | job `cancelled`; handler process tree gone; usage row outcome `cancelled`, duration measured, reported model null, tokens null with `attempt_did_not_complete`; a failure racing the cancellation still ends `cancelled` |
+| 12 | attempt-timeout backstop: `hang` with a short `job_attempt_timeout_seconds` | attempt ends with `attempt_timeout` (the existing code), usage written by the worker |
+| 13 | models | the five rows of the model table: requested and reported stored independently; requested also visible in `JobOut.input` |
+| 14 | tenant scope | tenant B gets 404 for A's job, input, result, events and usage; B cannot submit for A's brand; the task document built for A's job contains A's organization id and brand only (asserted on the document a test handler receives) |
+| 15 | provider not configured | with `GLOWLABS_AI_PROVIDER` unset the submission is `409 provider_not_configured` and no job row exists; `brand_snapshot` still works |
+| 16 | no external effects, no secrets | S4's patched-I/O tests; and the whole suite passes with no provider CLI on `PATH`; the handler's environment still has no `GLOWLABS_*` variable |
+| 17 | contract and labels | S6's tests |
 
-## Open questions for review
+## Decisions still needed
 
-1. May the offline part start before F1-07 closes? (Phase gate.)
-2. Is extending the handler protocol with a `usage` message acceptable, or
-   should usage be part of the `result` message?
-3. Should a `provider_unavailable` case be in this slice's fake? It is in the
-   error table but has no acceptance case yet.
-4. Usage for an attempt that failed: proposed as a row with nulls and a
-   reason (consistent with abandoned attempts today). Confirm.
+Product (owner):
 
-## Review against the existing contracts (session 2026-12-01-05)
+1. **Gate**: may this offline slice start while VS-01 is open?
+2. **Model mismatch**: when the reported model differs from the requested
+   one, is recording both enough, or should the job page flag it? Proposed:
+   record and show both, no flag, until routing exists (F2-03).
+3. **Who may submit provider jobs**: proposed the same roles as snapshot
+   jobs (owner, admin, editor). Real providers cost money; confirm before
+   F2-02, not needed for the fake.
 
-Read against `jobs/queue.py`, `worker/main.py`, `worker/runner.py`,
-`worker/handler_main.py`, migration `0002` and the API models at `0a1a94b`.
-Still a proposal; nothing implemented. Each gap is something the
-implementation must decide; none is decided here.
+Technical (reviewer):
 
-### Gaps: the proposal assumed something the code does not have
-
-| # | Existing contract | Gap | Proposed resolution |
-| --- | --- | --- | --- |
-| G1 | `jobs.kind` has `CHECK (kind IN ('brand_snapshot'))`; `JOB_KINDS`, `JobCreate.kind` and `JobOut.kind` are the same single literal | a second job kind cannot be stored or submitted | additive migration widening the check; contract and generated types regenerated |
-| G2 | `jobs` stores `brand_id` and `request_hash`, **no input** | `fake_behavior` and any task input have nowhere to live; the handler gets only the brand row | additive `jobs.input jsonb` (validated per kind, size-limited), included in `request_hash` so idempotency covers it |
-| G3 | `Worker._validate_result` checks the snapshot's keys for every job | a `structured_summary` result would be rejected as `invalid_result` | validation per job kind; for this kind, validation against `output_schema` |
-| G4 | `Usage` has only duration and resources; `_record_usage` writes `usage_source = 'worker_measured'`, `tokens_null_reason = 'no_ai_invocation'`, `cost_null_reason = 'local_compute_not_metered'` for every attempt and never sets `provider`, `model`, tokens or cost | provider usage cannot be recorded | extend `Usage` and `_record_usage`; the snapshot kind keeps today's values |
-| G5 | `usage_events.kind` is `CHECK (kind IN ('job_attempt'))` with `UNIQUE (job_id, attempt, kind)` | the proposal says "one usage row per attempt" but does not say provider usage is folded into that same row | state it: one provider call per attempt, folded into the `job_attempt` row. A second call per attempt would need a new kind and a migration: out of this slice |
-| G6 | `usage_events` has one `model` column | "requested model and reported model are stored separately" has no second column | either an additive `requested_model` column, or keep the requested one in the job input (G2) and `model` = reported. Proposed: the latter, no column |
-| G7 | handler messages are `progress`, `result`, `error {code, retryable}` | no `usage` message; no `retry_after_seconds` on an error | add both, optional, ignored for kinds that do not send them |
-| G8 | retry delay is `job_retry_base_seconds * 2^(attempt-1)`, capped at 300 s | acceptance case 8 needs "at least `retry_after_seconds`" | `max(backoff, retry_after)`, still capped; a provider asking for more than the cap ends the job as `failed` with `rate_limited` instead of waiting (to confirm) |
-| G9 | the worker kills the handler's process tree at `job_attempt_timeout_seconds` and records `attempt_timeout` | two timeouts: the provider deadline inside the handler and the attempt timeout outside | require `deadline_seconds` < attempt timeout; `provider_timeout` is what the handler reports, `attempt_timeout` remains the backstop when it does not |
-| G10 | cancellation kills the process tree; the handler gets no signal and cannot report | `ProviderCancelled`, `CancelSignal` and the `hang_until_cancelled` behaviour "raises" never happen in the real path; usage for a cancelled attempt is written by the worker | keep `CancelSignal` only for in-process use by tests of the provider; acceptance case 9 asserts the worker-written usage row (tokens null, reason `attempt_did_not_complete`) |
-| G11 | the handler's environment has every `GLOWLABS_*` variable removed, on purpose | `GLOWLABS_AI_PROVIDER=fake` cannot reach the handler through the environment | the worker reads the setting and names the provider in the task document it sends on stdin |
-| G12 | each attempt is a new handler process | "`rate_limited` for the first K attempts" cannot be a counter inside the fake | the behaviour is a pure function of `task.attempt` (fails while `attempt <= K`); the fixture already carries `fake_fail_attempts` |
-| G13 | the web shows null reasons and error codes through the `reasons` and `errors` catalogs (EN/ES) | new identifiers (`provider_did_not_report`, `not_applicable_subscription`, `attempt_did_not_complete`, `auth_required`, `rate_limited`, `provider_timeout`, `invalid_output`, `provider_unavailable`) have no labels | add both languages; acceptance case 13 covers it |
-
-### Confirmed consistent
-
-- Retryable failure, attempts left: `retry_wait`; exhausted: `dead_letter`;
-  not retryable: `failed` (`fail_attempt`). Cases 4 to 8 match.
-- `usage_events` already refuses null tokens or cost without a reason
-  (`usage_tokens_known_or_reason`, `usage_cost_known_or_reason`); the
-  fixtures satisfy both constraints, including `ok` (cost null with
-  `not_applicable_subscription`).
-- A job naming another tenant's brand is already refused (composite foreign
-  key and row level security); case 10 adds the assertion on the task object.
-- The handler has no database access and no GlowLabs secrets today; cases 11
-  and 12 extend that to "no socket, no process, no file outside the task".
-
-### Fixture corrections needed before they become tests
-
-- `timeout`: add the job's `max_attempts` (default 3) and state that the
-  expected `dead_letter` error code is the queue's existing exhaustion code.
-- `cancelled`: remove the implication that the fake raises; expected values
-  come from the worker.
-- `rate_limited_then_ok`: say explicitly that failure depends on
-  `task.attempt`.
-- `ok`: `input_tokens: 42, output_tokens: 17` are arbitrary constants of the
-  fake, not a token count of anything; say so in the fixture.
-
-### Questions
-
-For the owner:
-
-1. May the offline part of F2-01 start while VS-01 is open (real Safari,
-   clean machine, reboot still pending)? It needs no provider account.
-2. Is recording the model a provider *reports* enough for now, with the
-   requested one kept in the job input (G6)?
-
-For the reviewer (technical):
-
-3. G2: a general `jobs.input` column now, or a kind-specific table later?
-4. G5: is "one provider call per attempt" acceptable for the first slice?
-5. G8: fail instead of waiting when a provider asks for a delay above the cap?
-6. G10: drop `ProviderCancelled` from the first slice entirely?
-7. The four open questions earlier in this document still stand; number 3
-   there (`provider_unavailable` has no acceptance case) is unresolved.
+4. `jobs.input` as a general column (proposed) or a table per kind.
+5. One provider call per attempt for the first slice (proposed), which
+   keeps one usage row per attempt.
+6. A provider asking for a retry delay above the 300 s cap: proposed, wait
+   the cap and let `max_attempts` bound it; alternative, fail at once.
+7. `fake_*` fields in the public job contract (proposed, clearly named and
+   refused for other providers) or a separate test-only endpoint.
+8. Usage for a failed provider call: one row with nulls and a reason
+   (proposed; consistent with abandoned attempts today).

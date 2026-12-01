@@ -1,7 +1,14 @@
 {
-  "_comment": "Proposed fixtures for F2-01 (docs/proposals/f2-01-ai-provider.md). Synthetic. Nothing here describes a real provider.",
-  "task_kind": "structured_summary",
+  "_comment": "Proposed fixtures for F2-01, version 2 (docs/proposals/f2-01-ai-provider.md). Synthetic. Nothing here describes a real provider. Token counts 42 and 17 are constants of the fake, not a count of anything.",
+  "version": 2,
+  "job_kind": "structured_summary",
   "schema_version": "structured_summary.v1",
+  "provider": "fake",
+  "fake_reported_model": "fake-deterministic-1",
+  "defaults": {
+    "max_attempts": 3,
+    "input": {"fake_fail_attempts": 0, "fake_retry_after_seconds": 0, "fake_report_model": true, "requested_model": null, "deadline_seconds": 5}
+  },
   "output_schema": {
     "type": "object",
     "additionalProperties": false,
@@ -12,67 +19,132 @@
       "synthetic": {"const": true}
     }
   },
-  "brand_fixture": {"slug": "cafe-lumen", "name": "Café Lumen", "industry": "Specialty coffee"},
+  "brand_fixture": {"organization": "aurora-studio", "slug": "cafe-lumen", "name": "Café Lumen", "industry": "Specialty coffee"},
+  "expected_output_for_brand_fixture": {"title": "Café Lumen: Specialty coffee", "points": ["name: Café Lumen", "industry: Specialty coffee"], "synthetic": true},
+  "usage_shapes": {
+    "reported": {"usage_source": "provider_reported", "input_tokens": 42, "output_tokens": 17, "tokens_null_reason": null, "cost_amount": null, "cost_currency": null, "cost_kind": null, "cost_null_reason": "not_applicable_subscription"},
+    "not_reported": {"usage_source": "not_reported", "input_tokens": null, "output_tokens": null, "tokens_null_reason": "provider_did_not_report", "cost_amount": null, "cost_currency": null, "cost_kind": null, "cost_null_reason": "provider_did_not_report"},
+    "attempt_did_not_complete": {"input_tokens": null, "output_tokens": null, "tokens_null_reason": "attempt_did_not_complete", "cost_amount": null, "cost_currency": null, "cost_kind": null, "cost_null_reason": "attempt_did_not_complete", "model": null}
+  },
   "cases": [
     {
-      "id": "ok",
+      "case": 1, "id": "ok",
       "input": {"fake_behavior": "ok"},
-      "provider_output": {"title": "Café Lumen: Specialty coffee", "points": ["name: Café Lumen", "industry: Specialty coffee"], "synthetic": true},
-      "job_status": "succeeded",
-      "usage": {"provider": "fake", "model": "fake-deterministic-1", "usage_source": "provider_reported", "input_tokens": 42, "output_tokens": 17, "tokens_null_reason": null, "cost_amount": null, "cost_null_reason": "not_applicable_subscription"}
+      "job": {"status": "succeeded", "attempts": 1, "result": "expected_output_for_brand_fixture"},
+      "usage": [{"attempt": 1, "outcome": "succeeded", "provider": "fake", "requested_model": null, "model": "fake-deterministic-1", "shape": "reported"}]
     },
     {
-      "id": "ok_usage_unavailable",
+      "case": 2, "id": "ok_deterministic",
+      "input": {"fake_behavior": "ok"},
+      "submit_times": 2,
+      "expect": "both jobs succeed with the same result_hash"
+    },
+    {
+      "case": 3, "id": "ok_usage_unavailable",
       "input": {"fake_behavior": "ok_usage_unavailable"},
-      "provider_output": {"title": "Café Lumen: Specialty coffee", "points": ["name: Café Lumen", "industry: Specialty coffee"], "synthetic": true},
-      "job_status": "succeeded",
-      "usage": {"provider": "fake", "model": "fake-deterministic-1", "usage_source": "not_reported", "input_tokens": null, "output_tokens": null, "tokens_null_reason": "provider_did_not_report", "cost_amount": null, "cost_null_reason": "provider_did_not_report"}
+      "job": {"status": "succeeded", "attempts": 1, "result": "expected_output_for_brand_fixture"},
+      "usage": [{"attempt": 1, "outcome": "succeeded", "provider": "fake", "requested_model": null, "model": "fake-deterministic-1", "shape": "not_reported"}]
     },
     {
-      "id": "invalid_json",
+      "case": 4, "id": "invalid_json",
       "input": {"fake_behavior": "invalid_json"},
       "provider_output_raw": "Sure! Here is the summary: {title: ",
-      "job_status": "failed",
-      "error": {"code": "invalid_output", "retryable": false},
-      "result_stored": false,
-      "usage": {"input_tokens": null, "output_tokens": null, "tokens_null_reason": "attempt_did_not_complete", "cost_amount": null, "cost_null_reason": "attempt_did_not_complete"}
+      "job": {"status": "failed", "attempts": 1, "error": {"code": "invalid_output", "retryable": false}, "result_stored": false},
+      "usage": [{"attempt": 1, "outcome": "failed", "provider": "fake", "requested_model": null, "model": "fake-deterministic-1", "shape": "not_reported"}]
     },
     {
-      "id": "schema_mismatch",
+      "case": 5, "id": "schema_mismatch",
       "input": {"fake_behavior": "schema_mismatch"},
       "provider_output": {"title": "", "points": [], "synthetic": true, "extra": "not allowed"},
-      "job_status": "failed",
-      "error": {"code": "invalid_output", "retryable": false},
-      "result_stored": false
+      "job": {"status": "failed", "attempts": 1, "error": {"code": "invalid_output", "retryable": false}, "result_stored": false},
+      "expect": "the rejected output appears in no table, audit event or log line"
     },
     {
-      "id": "timeout",
-      "input": {"fake_behavior": "timeout"},
-      "deadline_seconds": 1,
-      "attempt_error": {"code": "provider_timeout", "retryable": true},
-      "job_status_after_max_attempts": "dead_letter",
-      "usage_rows": "one per attempt"
+      "case": 6, "id": "timeout",
+      "input": {"fake_behavior": "timeout", "deadline_seconds": 1},
+      "job": {"status": "dead_letter", "attempts": 3, "error": {"code": "provider_timeout", "retryable": true}},
+      "attempt_statuses": ["retry_wait", "retry_wait", "dead_letter"],
+      "usage": [
+        {"attempt": 1, "outcome": "failed", "provider": "fake", "shape": "attempt_did_not_complete"},
+        {"attempt": 2, "outcome": "failed", "provider": "fake", "shape": "attempt_did_not_complete"},
+        {"attempt": 3, "outcome": "failed", "provider": "fake", "shape": "attempt_did_not_complete"}
+      ]
     },
     {
-      "id": "auth_required",
+      "case": 7, "id": "auth_required",
       "input": {"fake_behavior": "auth_required"},
-      "job_status": "failed",
-      "error": {"code": "auth_required", "retryable": false},
-      "attempts": 1
+      "job": {"status": "failed", "attempts": 1, "error": {"code": "auth_required", "retryable": false}}
     },
     {
-      "id": "rate_limited_then_ok",
+      "case": 8, "id": "rate_limited_then_ok",
       "input": {"fake_behavior": "rate_limited", "fake_fail_attempts": 2, "fake_retry_after_seconds": 1},
-      "attempt_errors": [{"code": "rate_limited", "retryable": true}, {"code": "rate_limited", "retryable": true}],
-      "job_status": "succeeded",
-      "attempts": 3
+      "note": "The fake fails while task.attempt <= fake_fail_attempts. Each attempt is a new process: there is no counter.",
+      "job": {"status": "succeeded", "attempts": 3, "result": "expected_output_for_brand_fixture"},
+      "attempt_statuses": ["retry_wait", "retry_wait", "succeeded"],
+      "retry_delay_seconds_at_least": 1,
+      "usage": [
+        {"attempt": 1, "outcome": "failed", "shape": "attempt_did_not_complete"},
+        {"attempt": 2, "outcome": "failed", "shape": "attempt_did_not_complete"},
+        {"attempt": 3, "outcome": "succeeded", "model": "fake-deterministic-1", "shape": "reported"}
+      ]
     },
     {
-      "id": "cancelled",
-      "input": {"fake_behavior": "hang_until_cancelled"},
-      "action": "POST /orgs/{org}/jobs/{job}/cancel while running",
-      "job_status": "cancelled",
-      "usage": {"input_tokens": null, "output_tokens": null, "tokens_null_reason": "attempt_did_not_complete"}
+      "case": 9, "id": "rate_limited_exhausted",
+      "input": {"fake_behavior": "rate_limited", "fake_fail_attempts": 9, "fake_retry_after_seconds": 0},
+      "job": {"status": "dead_letter", "attempts": 3, "error": {"code": "rate_limited", "retryable": true}}
+    },
+    {
+      "case": 10, "id": "unavailable",
+      "input": {"fake_behavior": "unavailable"},
+      "job": {"status": "dead_letter", "attempts": 3, "error": {"code": "provider_unavailable", "retryable": true}}
+    },
+    {
+      "case": 11, "id": "cancelled",
+      "input": {"fake_behavior": "hang", "deadline_seconds": 60},
+      "action": "POST /orgs/{org}/jobs/{job}/cancel while the attempt is running",
+      "note": "The worker kills the handler's process tree. The fake raises nothing and reports nothing; the usage row is written by the worker.",
+      "job": {"status": "cancelled", "attempts": 1},
+      "usage": [{"attempt": 1, "outcome": "cancelled", "provider": "fake", "requested_model": null, "shape": "attempt_did_not_complete"}]
+    },
+    {
+      "case": 12, "id": "attempt_timeout_backstop",
+      "input": {"fake_behavior": "hang", "deadline_seconds": 60},
+      "worker_setting": {"job_attempt_timeout_seconds": 2},
+      "job": {"status_after_first_attempt": "retry_wait", "error": {"code": "attempt_timeout"}},
+      "usage": [{"attempt": 1, "outcome": "failed", "provider": "fake", "shape": "attempt_did_not_complete"}]
+    },
+    {
+      "case": 13, "id": "models",
+      "variants": [
+        {"input": {"fake_behavior": "ok"}, "requested_model": null, "model": "fake-deterministic-1"},
+        {"input": {"fake_behavior": "ok", "requested_model": "anything-1"}, "requested_model": "anything-1", "model": "fake-deterministic-1"},
+        {"input": {"fake_behavior": "ok", "fake_report_model": false}, "requested_model": null, "model": null},
+        {"input": {"fake_behavior": "ok", "requested_model": "anything-1", "fake_report_model": false}, "requested_model": "anything-1", "model": null},
+        {"input": {"fake_behavior": "auth_required", "requested_model": "anything-1"}, "requested_model": "anything-1", "model": null}
+      ],
+      "expect": "requested and reported are stored independently; a difference is not an error; neither is ever filled from the other"
+    },
+    {
+      "case": 14, "id": "tenant_scope",
+      "expect": [
+        "tenant B: 404 for tenant A's job, input, result, events and usage, through either organization's address",
+        "tenant B cannot submit a job naming tenant A's brand",
+        "the task document for A's job contains A's organization id and A's brand row only"
+      ]
+    },
+    {
+      "case": 15, "id": "provider_not_configured",
+      "setting": {"GLOWLABS_AI_PROVIDER": null},
+      "input": {"fake_behavior": "ok"},
+      "expect": {"http_status": 409, "error_code": "provider_not_configured", "job_rows_created": 0, "brand_snapshot_still_works": true}
     }
+  ],
+  "invalid_inputs": [
+    {"input": {}, "why": "fake_behavior is required"},
+    {"input": {"fake_behavior": "explode"}, "why": "not an allowed behaviour"},
+    {"input": {"fake_behavior": "ok", "organization_id": "00000000-0000-0000-0000-000000000000"}, "why": "unknown field"},
+    {"input": {"fake_behavior": "ok", "requested_model": ""}, "why": "requested_model must be 1 to 120 characters or null"},
+    {"input": {"fake_behavior": "ok", "deadline_seconds": 0}, "why": "deadline out of range"},
+    {"kind": "brand_snapshot", "input": {"fake_behavior": "ok"}, "why": "a snapshot job takes no input"}
   ]
 }

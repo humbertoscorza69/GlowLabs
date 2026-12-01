@@ -387,3 +387,11 @@ job kind. Nothing is implemented: F2-01 depends on F1-07 and F0-08, which
 are open. Open questions are listed in the proposal. The fake says nothing
 about real providers; Claude Code with official OAuth remains the chosen
 integration for F2-02.
+
+Update, session 2026-12-01-06: the proposal is now version 2. It keeps the
+requested and the reported model as two separate optional fields
+(`usage_events.requested_model`, new and nullable; `usage_events.model` for
+the reported one), drops `ProviderCancelled` (a cancelled attempt is a
+killed process), selects the provider through the task document, and adds an
+implementation sequence with an expected migration `0012`. Still a proposal;
+the gate is unchanged.
