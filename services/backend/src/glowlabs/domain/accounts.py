@@ -57,6 +57,9 @@ _REFUSALS: dict[str, tuple[int, str, str]] = {
     "invitation_email_mismatch": (
         403, "invitation_email_mismatch", "This invitation is for a different account."),
     "account_exists": (409, "account_exists", "An account with this e-mail exists. Sign in to accept."),
+    # Login: the password (or the account) changed between verification and
+    # session issuance. Indistinguishable from a wrong password, on purpose.
+    "credentials_changed": (401, "invalid_credentials", "Invalid e-mail or password."),
     "password_changed_concurrently": (
         409, "password_changed_concurrently", "The password was changed in the meantime."),
 }

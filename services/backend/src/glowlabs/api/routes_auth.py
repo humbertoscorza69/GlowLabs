@@ -97,13 +97,21 @@ def login(
     token = new_token()
     csrf_token = secrets.token_urlsafe(24)
     set_context(conn, user_id=found.user_id)
-    conn.execute(
-        text(
-            "INSERT INTO sessions (user_id, token_hash, csrf_token, expires_at)"
-            " VALUES (:u, :h, :c, now() + make_interval(hours => :ttl))"
-        ),
-        {"u": found.user_id, "h": token_digest(token), "c": csrf_token, "ttl": settings.session_ttl_hours},
-    )
+    # The database issues the session, and only if the hash verified above is
+    # still the stored one (it locks the user's row for the comparison). A
+    # password change that committed while the password was being verified
+    # therefore leaves this login without a session, and one that commits
+    # afterwards revokes it. The runtime role cannot insert sessions itself.
+    try:
+        accounts.call(
+            conn, "SELECT auth_issue_session(:u, :verified, :h, :c, :ttl)",
+            {"u": found.user_id, "verified": found.password_hash, "h": token_digest(token),
+             "c": csrf_token, "ttl": settings.session_ttl_hours},
+        )
+    except ApiError:
+        # Same answer as for a wrong password: by now it is one.
+        throttle.record_failure(email)
+        raise
     response.set_cookie(
         SESSION_COOKIE,
         token,
