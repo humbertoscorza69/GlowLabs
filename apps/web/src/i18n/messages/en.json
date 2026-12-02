@@ -125,11 +125,13 @@
     "issues": "Issues",
     "rawJson": "Full result (JSON)",
     "timeline": "Audit trail",
-    "usage": "Usage and cost"
+    "usage": "Usage and cost",
+    "simulatedNotice": "Simulated failure. The built-in fake provider produced this error on purpose, to show how a failure looks. You do not need to do anything: no real AI provider was called and nobody was signed out."
   },
   "kinds": {
     "brand_snapshot": "Brand snapshot",
-    "structured_summary": "Structured summary (synthetic, fake provider)"
+    "structured_summary": "Structured summary (synthetic, fake provider)",
+    "evidence_brief": "Brief from evidence (synthetic, fake provider)"
   },
   "status": {
     "queued": "Queued",
@@ -364,7 +366,10 @@
     "timeframe": "Timeframe",
     "actions": "Actions",
     "baselineHelp": "Where the number is today. Example: 1,200 followers now, or a 2.5% engagement rate.",
-    "targetHelp": "Where it should be by the due date. Example: 1,500 followers, or a 4% engagement rate."
+    "targetHelp": "Where it should be by the due date. Example: 1,500 followers, or a 4% engagement rate.",
+    "rulesLoading": "Loading the rules that say which units fit each metric…",
+    "rulesFailed": "The rules that say which units fit each metric could not be loaded, so a goal cannot be saved yet. Nothing was lost. Check that GlowLabs is running and try again.",
+    "rulesRetry": "Try again"
   },
   "goalTypes": {
     "awareness": "Awareness",
@@ -573,5 +578,80 @@
     "changePasswordHelp": "After the change, every session of your account is closed and you sign in again.",
     "passwordHelp": "At least 12 characters.",
     "submit": "Change password"
+  },
+  "simulatedErrors": {
+    "auth_required": "Simulated: the fake provider pretended that a new sign-in was needed. You do not need to sign in anywhere.",
+    "rate_limited": "Simulated: the fake provider pretended to ask for a slower pace.",
+    "provider_timeout": "Simulated: the fake provider pretended not to answer in time.",
+    "provider_unavailable": "Simulated: the fake provider pretended to be unavailable.",
+    "invalid_output": "Simulated: the fake provider returned badly formed output on purpose. It was discarded."
+  },
+  "briefs": {
+    "title": "Briefs (synthetic preview)",
+    "syntheticTitle": "Synthetic example.",
+    "sectionNotice": "A brief here is built from invented sample observations and a fixed template by the built-in fake provider. No AI writes it and nothing is researched on Instagram. Use it to judge the format of a brief, not its advice.",
+    "syntheticNotice": "The observations below are invented sample data: they are not research about this brand, about real accounts or about Instagram. The brief was filled in from a fixed template by the built-in fake provider. No AI wrote it.",
+    "needGoal": "Create a goal first: a brief is always written for one goal.",
+    "notEnabled": "Briefs are only available where the built-in fake provider is switched on, as in the demo (scripts\\demo.ps1).",
+    "goalLabel": "Goal for the brief",
+    "generate": "Generate synthetic brief",
+    "earlier": "Earlier briefs",
+    "empty": "No briefs yet.",
+    "goalColumn": "Goal",
+    "open": "Open brief",
+    "openNamed": "Open the brief for {name}",
+    "goalTitle": "Goal chosen for this brief",
+    "fromTo": "From → to",
+    "evidenceTitle": "Observations used (synthetic)",
+    "evidenceHelp": "Invented Reels of invented reference accounts. None of them exists.",
+    "observation": "Observation",
+    "account": "Account",
+    "opening": "How it opens",
+    "length": "Length",
+    "views": "Views",
+    "relative": "Compared with the account's usual views",
+    "seconds": "{n} s",
+    "times": "{n}×",
+    "observedTitle": "What the observations show",
+    "basedOn": "based on {ids}",
+    "hypothesesTitle": "Hypotheses (not findings)",
+    "hypothesesHelp": "Possible explanations. None of them is proven by this evidence.",
+    "hypothesis": "Hypothesis",
+    "confidence": "Confidence: {level}",
+    "usedForBrief": "used for the brief below",
+    "whyWrong": "Why it may be wrong:",
+    "missingTitle": "Evidence that is missing",
+    "notClaimedTitle": "What this does not claim",
+    "draftTitle": "Brief (draft for human review)",
+    "draftHelp": "A starting point for a person to review and change, not a finished script.",
+    "workingTitle": "Working title",
+    "hook": "Hook",
+    "textOverlay": "Text on screen",
+    "beats": "Beats, in order",
+    "shots": "Suggested shots",
+    "cta": "Call to action",
+    "ctaSpoken": "Spoken",
+    "ctaOnScreen": "On screen",
+    "ctaDestination": "Leads to",
+    "measureTitle": "How to measure the result",
+    "primaryMeasure": "What counts (the goal)",
+    "method": "How",
+    "threshold": "Good result",
+    "diagnostics": "Only as diagnostics",
+    "doesNotCount": "What does not count",
+    "nextTest": "Next test"
+  },
+  "briefFormats": {
+    "process_closeup": "Close-up of the process",
+    "talking_head": "Person talking to camera",
+    "montage": "Montage"
+  },
+  "briefReasons": {
+    "insufficient_sample": "Unknown: too few Reels of that account were sampled"
+  },
+  "briefConfidence": {
+    "low": "low",
+    "medium": "medium",
+    "high": "high"
   }
 }

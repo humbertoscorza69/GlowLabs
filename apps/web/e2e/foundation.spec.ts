@@ -97,8 +97,8 @@ test("goals: the unit follows the metric, in create and edit", async ({ page }) 
   await goals.locator("#goal-name").fill(countName);
   await goals.locator("#goal-goal_type").selectOption("audience_growth");
   await goals.locator("#goal-metric").selectOption("followers");
-  expect(await units()).toContain("count");
-  await goals.locator("#goal-unit").selectOption("count");
+  expect(await units()).toEqual(["count"]);
+  await expect(goals.locator("#goal-unit")).toHaveValue("count");
   await goals.locator("#goal-baseline_value").fill("1200");
   await goals.locator("#goal-target_value").fill("1500");
   await fillDates();
@@ -110,8 +110,8 @@ test("goals: the unit follows the metric, in create and edit", async ({ page }) 
   await goals.getByRole("button", { name: `Edit ${percentName}` }).click();
   await expect(goals.locator("#goal-unit")).toHaveValue("percent");
   await goals.locator("#goal-metric").selectOption("followers");
-  expect(await units()).toContain("count");
-  await expect(goals.locator("#goal-unit")).toHaveValue("percent");
+  expect(await units()).toEqual(["count"]);
+  await expect(goals.locator("#goal-unit")).toHaveValue("count");
   await goals.locator("#goal-metric").selectOption("revenue");
   expect(await units()).toEqual(["currency"]);
   await expect(goals.locator("#goal-unit")).toHaveValue("currency");

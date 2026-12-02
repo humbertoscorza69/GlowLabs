@@ -9,14 +9,32 @@ own copy. The server still validates every goal, whatever the form offered.
 
 | Metric | Units offered |
 | --- | --- |
+| Reach, Impressions, Followers, Video views, Profile visits, Link clicks, Leads, Conversions | Number |
 | Engagement rate | Percent, Ratio |
 | Revenue | Money |
-| every other metric | Number, Percent, Money, Ratio |
+| Custom metric | Number, Percent, Money, Ratio |
 
 When the metric changes, in the create form or while editing, a unit that
-is no longer allowed is replaced by the first allowed one. A stored unit
-that is still valid is kept. If the rules cannot be loaded, the form offers
-every unit and the server decides.
+is no longer allowed is replaced by the first allowed one, and the currency
+is removed from the form and from what is sent as soon as the unit is not
+Money. A stored unit that is still valid is kept; a stored unit that no
+longer fits is corrected when the goal is opened for editing.
+
+While the rules are loading, and if they cannot be loaded, the form offers
+no unit, says why, and cannot be sent ("Try again" reloads the rules). It
+never guesses. The server validates in any case.
+
+Reported case (owner walkthrough, 2026-12-02): **Reach with Money and a
+currency field.** Cause: only Engagement rate and Revenue had a unit rule,
+so Reach accepted any unit, on the server too; and going from Revenue to
+Reach kept Money. Since session 2026-12-02-03 metrics that count things
+accept Number only (decision in ADR-027), the server refuses anything else
+(`unit_not_valid_for_metric`), and the form behaves as described above.
+
+A goal saved earlier with a count metric and another unit keeps its stored
+values. It can be archived as it is; changing it requires choosing a valid
+unit (the edit form does that on opening). No database constraint was added
+for the new rule: existing rows could violate it.
 
 Reported case (owner walkthrough, 2026-12-01): Engagement rate with Number
 was accepted by the form and rejected on submit. It can no longer be

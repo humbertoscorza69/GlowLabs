@@ -125,11 +125,13 @@
     "issues": "Incidencias",
     "rawJson": "Resultado completo (JSON)",
     "timeline": "Registro de auditoría",
-    "usage": "Uso y coste"
+    "usage": "Uso y coste",
+    "simulatedNotice": "Fallo simulado. El proveedor simulado integrado produjo este error a propósito, para mostrar cómo se ve un fallo. No tienes que hacer nada: no se llamó a ningún proveedor de IA real y no se cerró ninguna sesión."
   },
   "kinds": {
     "brand_snapshot": "Instantánea de marca",
-    "structured_summary": "Resumen estructurado (sintético, proveedor simulado)"
+    "structured_summary": "Resumen estructurado (sintético, proveedor simulado)",
+    "evidence_brief": "Brief a partir de evidencia (sintético, proveedor simulado)"
   },
   "status": {
     "queued": "En cola",
@@ -364,7 +366,10 @@
     "timeframe": "Plazo",
     "actions": "Acciones",
     "baselineHelp": "Dónde está el número hoy. Ejemplo: 1.200 seguidores ahora, o una tasa de interacción del 2,5 %.",
-    "targetHelp": "Dónde debería estar en la fecha límite. Ejemplo: 1.500 seguidores, o una tasa de interacción del 4 %."
+    "targetHelp": "Dónde debería estar en la fecha límite. Ejemplo: 1.500 seguidores, o una tasa de interacción del 4 %.",
+    "rulesLoading": "Cargando las reglas que indican qué unidades admite cada métrica…",
+    "rulesFailed": "No se pudieron cargar las reglas que indican qué unidades admite cada métrica, así que todavía no se puede guardar un objetivo. No se ha perdido nada. Comprueba que GlowLabs está en marcha y vuelve a intentarlo.",
+    "rulesRetry": "Reintentar"
   },
   "goalTypes": {
     "awareness": "Notoriedad",
@@ -573,5 +578,80 @@
     "changePasswordHelp": "Después del cambio se cierran todas las sesiones de tu cuenta y vuelves a iniciar sesión.",
     "passwordHelp": "Al menos 12 caracteres.",
     "submit": "Cambiar contraseña"
+  },
+  "simulatedErrors": {
+    "auth_required": "Simulado: el proveedor simulado fingió que hacía falta iniciar sesión de nuevo. No tienes que iniciar sesión en ningún sitio.",
+    "rate_limited": "Simulado: el proveedor simulado fingió pedir un ritmo más lento.",
+    "provider_timeout": "Simulado: el proveedor simulado fingió no responder a tiempo.",
+    "provider_unavailable": "Simulado: el proveedor simulado fingió no estar disponible.",
+    "invalid_output": "Simulado: el proveedor simulado devolvió a propósito un resultado mal formado. Se descartó."
+  },
+  "briefs": {
+    "title": "Briefs (vista previa sintética)",
+    "syntheticTitle": "Ejemplo sintético.",
+    "sectionNotice": "Aquí un brief se construye con observaciones de ejemplo inventadas y una plantilla fija del proveedor simulado integrado. No lo escribe ninguna IA y no se investiga nada en Instagram. Sirve para valorar el formato de un brief, no sus consejos.",
+    "syntheticNotice": "Las observaciones de abajo son datos de ejemplo inventados: no son una investigación sobre esta marca, sobre cuentas reales ni sobre Instagram. El brief se rellenó con una plantilla fija del proveedor simulado integrado. No lo escribió ninguna IA.",
+    "needGoal": "Crea primero un objetivo: un brief siempre se escribe para un objetivo.",
+    "notEnabled": "Los briefs solo están disponibles donde el proveedor simulado integrado está activado, como en la demo (scripts\\demo.ps1).",
+    "goalLabel": "Objetivo del brief",
+    "generate": "Generar brief sintético",
+    "earlier": "Briefs anteriores",
+    "empty": "Todavía no hay briefs.",
+    "goalColumn": "Objetivo",
+    "open": "Abrir brief",
+    "openNamed": "Abrir el brief de {name}",
+    "goalTitle": "Objetivo elegido para este brief",
+    "fromTo": "De → a",
+    "evidenceTitle": "Observaciones usadas (sintéticas)",
+    "evidenceHelp": "Reels inventados de cuentas de referencia inventadas. Ninguno existe.",
+    "observation": "Observación",
+    "account": "Cuenta",
+    "opening": "Cómo empieza",
+    "length": "Duración",
+    "views": "Visualizaciones",
+    "relative": "Frente a las visualizaciones habituales de la cuenta",
+    "seconds": "{n} s",
+    "times": "{n}×",
+    "observedTitle": "Qué muestran las observaciones",
+    "basedOn": "según {ids}",
+    "hypothesesTitle": "Hipótesis (no conclusiones)",
+    "hypothesesHelp": "Explicaciones posibles. Esta evidencia no demuestra ninguna.",
+    "hypothesis": "Hipótesis",
+    "confidence": "Confianza: {level}",
+    "usedForBrief": "usada para el brief de abajo",
+    "whyWrong": "Por qué puede ser falsa:",
+    "missingTitle": "Evidencia que falta",
+    "notClaimedTitle": "Lo que esto no afirma",
+    "draftTitle": "Brief (borrador para revisión humana)",
+    "draftHelp": "Un punto de partida para que una persona lo revise y lo cambie, no un guion terminado.",
+    "workingTitle": "Título provisional",
+    "hook": "Gancho",
+    "textOverlay": "Texto en pantalla",
+    "beats": "Momentos, en orden",
+    "shots": "Planos sugeridos",
+    "cta": "Llamada a la acción",
+    "ctaSpoken": "Dicho",
+    "ctaOnScreen": "En pantalla",
+    "ctaDestination": "Lleva a",
+    "measureTitle": "Cómo medir el resultado",
+    "primaryMeasure": "Lo que cuenta (el objetivo)",
+    "method": "Cómo",
+    "threshold": "Buen resultado",
+    "diagnostics": "Solo como diagnóstico",
+    "doesNotCount": "Lo que no cuenta",
+    "nextTest": "Siguiente prueba"
+  },
+  "briefFormats": {
+    "process_closeup": "Primer plano del proceso",
+    "talking_head": "Persona hablando a cámara",
+    "montage": "Montaje"
+  },
+  "briefReasons": {
+    "insufficient_sample": "Desconocido: se muestrearon muy pocos Reels de esa cuenta"
+  },
+  "briefConfidence": {
+    "low": "baja",
+    "medium": "media",
+    "high": "alta"
   }
 }

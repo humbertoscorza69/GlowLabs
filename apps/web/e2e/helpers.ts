@@ -17,6 +17,16 @@ export const USERS = {
   borealOwner: "owner@boreal.test",
 };
 
+export async function openBrand(page: Page, name: string): Promise<void> {
+  await page.getByRole("link", { name }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
+}
+
+/** The card whose heading is exactly `heading`. */
+export function section(page: Page, heading: string) {
+  return page.locator("section", { has: page.getByRole("heading", { name: heading, exact: true }) });
+}
+
 export async function signIn(page: Page, email: string): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(email);

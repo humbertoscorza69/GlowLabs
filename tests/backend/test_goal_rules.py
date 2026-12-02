@@ -43,7 +43,9 @@ def test_endpoint_returns_the_rules_without_an_organization(alice):
     assert body == goal_rules()
     assert body["units_for_metric"]["engagement_rate"] == ["percent", "ratio"]
     assert body["units_for_metric"]["revenue"] == ["currency"]
-    assert body["units_for_metric"]["followers"] == list(UNITS)
+    assert body["units_for_metric"]["reach"] == ["count"]
+    assert body["units_for_metric"]["followers"] == ["count"]
+    assert body["units_for_metric"]["custom"] == list(UNITS)
     assert set(body["units_for_metric"]) == set(METRICS)
     assert set(body["metrics_for_goal_type"]) == set(GOAL_TYPES)
     assert "instagram_insights" not in body["sources_for_metric"]["leads"]
@@ -91,6 +93,25 @@ def test_engagement_rate_as_a_count_is_rejected_with_the_unit_code(alice, ids):
     response = _post(alice, ids, unit="count", baseline_value="100", target_value="150")
     assert response.status_code == 422
     assert {"field": "unit", "code": "unit_not_valid_for_metric"} in response.json()["error"]["details"]
+
+
+def test_reach_as_money_is_rejected_by_the_server(alice, ids):
+    """The owner's screenshot: Reach with Money and a currency. Refused whatever the form does."""
+    response = _post(
+        alice, ids, goal_type="awareness", metric="reach", unit="currency", currency="EUR",
+        baseline_value="100", target_value="150",
+    )
+    assert response.status_code == 422
+    assert {"field": "unit", "code": "unit_not_valid_for_metric"} in response.json()["error"]["details"]
+
+
+def test_reach_as_a_number_is_accepted(alice, ids):
+    response = _post(
+        alice, ids, goal_type="awareness", metric="reach", unit="count",
+        baseline_value="100", target_value="150",
+    )
+    assert response.status_code == 201
+    assert response.json()["currency"] is None
 
 
 def test_a_percentage_engagement_goal_is_accepted(alice, ids):

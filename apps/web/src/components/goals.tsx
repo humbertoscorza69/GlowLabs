@@ -4,7 +4,7 @@ import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { ErrorMessage } from "@/components/ui";
 import { useLocale } from "@/i18n/LocaleProvider";
 import { type Goal, api } from "@/lib/api";
-import { type GoalRules, reconcileUnit, unitsFor } from "@/lib/goal-rules";
+import { type GoalRules, reconcileUnitAndCurrency, unitAllowed, unitsFor } from "@/lib/goal-rules";
 
 const GOAL_TYPES = ["awareness", "engagement", "audience_growth", "traffic", "leads", "sales", "retention", "other"];
 const METRICS = [
@@ -12,12 +12,11 @@ const METRICS = [
   "link_clicks", "leads", "conversions", "revenue", "custom",
 ];
 const DATA_SOURCES = ["instagram_insights", "meta_ads", "web_analytics", "crm", "ecommerce", "manual", "other"];
-const UNITS = ["count", "percent", "currency", "ratio"];
 const DIRECTIONS = ["increase", "decrease"];
 const BASELINE_REASONS = ["not_measured_yet", "not_available"];
 const EDIT_STATUSES = ["draft", "active", "achieved", "missed"];
 
-type FormState = Record<string, string>;
+type FormState = Record<string, string> & { metric: string; unit: string; currency: string };
 
 const EMPTY: FormState = {
   name: "", goal_type: "awareness", metric: "reach", metric_label: "", data_source: "instagram_insights",
@@ -52,7 +51,18 @@ function toBody(form: FormState): Record<string, unknown> {
   };
 }
 
-export function GoalsSection({ orgId, brandId, canWrite }: { orgId: string; brandId: string; canWrite: boolean }) {
+export function GoalsSection({
+  orgId,
+  brandId,
+  canWrite,
+  onChanged,
+}: {
+  orgId: string;
+  brandId: string;
+  canWrite: boolean;
+  /** Called after a goal was created, changed or archived. */
+  onChanged?: () => void;
+}) {
   const { t, tCode, format } = useLocale();
   const base = `/orgs/${orgId}/brands/${brandId}/goals`;
   const [goals, setGoals] = useState<Goal[] | null>(null);
@@ -62,6 +72,7 @@ export function GoalsSection({ orgId, brandId, canWrite }: { orgId: string; bran
   const [form, setForm] = useState<FormState>(EMPTY);
   const [busy, setBusy] = useState(false);
   const [rules, setRules] = useState<GoalRules | null>(null);
+  const [rulesFailed, setRulesFailed] = useState(false);
 
   const load = useCallback(() => {
     api<{ items: Goal[] }>(base)
@@ -72,22 +83,28 @@ export function GoalsSection({ orgId, brandId, canWrite }: { orgId: string; bran
       .catch(setError);
   }, [base]);
   useEffect(load, [load]);
-  // Rules only narrow the choices; if they fail to load every unit is offered and the server validates.
-  useEffect(() => {
-    api<GoalRules>("/goal-rules").then(setRules).catch(() => setRules(null));
+  // The rules say which units fit each metric. Until they are loaded the form
+  // offers no unit and cannot be saved; the server validates in any case.
+  const loadRules = useCallback(() => {
+    setRulesFailed(false);
+    api<GoalRules>("/goal-rules")
+      .then((loaded) => {
+        setRules(loaded);
+        // A form filled in (or opened for editing) while the rules were pending.
+        setForm((current) => reconcileUnitAndCurrency(loaded, current));
+      })
+      .catch(() => setRulesFailed(true));
   }, []);
+  useEffect(loadRules, [loadRules]);
 
+  // Every change goes through here: a unit that stops fitting the metric is
+  // replaced, and the currency is dropped as soon as the unit is not money.
   const set = (name: string) => (event: { target: { value: string } }) =>
-    setForm((current) => ({ ...current, [name]: event.target.value }));
-
-  const setMetric = (event: { target: { value: string } }) => {
-    const metric = event.target.value;
-    setForm((current) => ({ ...current, metric, unit: reconcileUnit(rules, metric, current.unit, UNITS) }));
-  };
+    setForm((current) => reconcileUnitAndCurrency(rules, { ...current, [name]: event.target.value }));
 
   function startEdit(goal: Goal | null) {
     setEditing(goal);
-    setForm(goal ? toForm(goal) : EMPTY);
+    setForm(goal ? reconcileUnitAndCurrency(rules, toForm(goal)) : EMPTY);
     setFormError(null);
   }
 
@@ -97,6 +114,7 @@ export function GoalsSection({ orgId, brandId, canWrite }: { orgId: string; bran
     try {
       await action();
       startEdit(null);
+      onChanged?.();
     } catch (caught) {
       setFormError(caught);
     } finally {
@@ -107,6 +125,7 @@ export function GoalsSection({ orgId, brandId, canWrite }: { orgId: string; bran
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!canSave) return;
     void run(() =>
       editing
         ? api<Goal>(`${base}/${editing.id}`, { method: "PATCH", body: { ...toBody(form), version: editing.version } })
@@ -114,15 +133,18 @@ export function GoalsSection({ orgId, brandId, canWrite }: { orgId: string; bran
     );
   }
 
+  const unitOptions = unitsFor(rules, form.metric);
+  const canSave = unitAllowed(rules, form.metric, form.unit);
+
   const amount = (goal: Goal, value: string | null) => {
     if (value === null) return tCode("baselineReasons", goal.baseline_null_reason, "common.unknown");
     if (goal.unit === "currency" && goal.currency) return format.currency(value, goal.currency);
     return goal.unit === "percent" ? format.percent(Number(value)) : format.number(Number(value));
   };
-  const select = (name: string, options: string[], section: string, onChange = set(name)) => (
+  const select = (name: string, options: string[], section: string, disabled = false) => (
     <div className="field">
       <label htmlFor={`goal-${name}`}>{t(`fields.${name}`)}</label>
-      <select id={`goal-${name}`} value={form[name]} onChange={onChange}>
+      <select id={`goal-${name}`} value={form[name]} onChange={set(name)} disabled={disabled}>
         {options.map((option) => (
           <option key={option} value={option}>
             {t(`${section}.${option}`)}
@@ -206,13 +228,26 @@ export function GoalsSection({ orgId, brandId, canWrite }: { orgId: string; bran
         <form onSubmit={onSubmit} aria-labelledby="goal-form-title">
           <h3 id="goal-form-title">{editing ? t("goals.editTitle", { name: editing.name }) : t("goals.new")}</h3>
           <ErrorMessage error={formError} />
+          {!rules && !rulesFailed && (
+            <p className="muted" role="status" id="goal-rules-status">
+              {t("goals.rulesLoading")}
+            </p>
+          )}
+          {!rules && rulesFailed && (
+            <div className="alert" role="alert" id="goal-rules-status">
+              <p>{t("goals.rulesFailed")}</p>
+              <button type="button" className="button-quiet" onClick={loadRules}>
+                {t("goals.rulesRetry")}
+              </button>
+            </div>
+          )}
           <div className="form-grid">
             {input("name", "text", true)}
             {select("goal_type", GOAL_TYPES, "goalTypes")}
-            {select("metric", METRICS, "metrics", setMetric)}
+            {select("metric", METRICS, "metrics")}
             {form.metric === "custom" && input("metric_label", "text", true)}
             {select("data_source", DATA_SOURCES, "dataSources")}
-            {select("unit", unitsFor(rules, form.metric, UNITS), "units")}
+            {select("unit", unitOptions.length > 0 ? unitOptions : [form.unit], "units", unitOptions.length === 0)}
             {form.unit === "currency" && input("currency", "text", true, { maxLength: "3", placeholder: "EUR" })}
             {select("direction", DIRECTIONS, "directions")}
             {input("baseline_value", "number", false, { min: "0", step: "any" }, "goals.baselineHelp")}
@@ -223,7 +258,8 @@ export function GoalsSection({ orgId, brandId, canWrite }: { orgId: string; bran
             {editing && select("status", EDIT_STATUSES, "goalStatus")}
           </div>
           <div className="row">
-            <button type="submit" disabled={busy}>
+            <button type="submit" disabled={busy || !canSave}
+                    aria-describedby={rules ? undefined : "goal-rules-status"}>
               {editing ? t("goals.save") : t("goals.create")}
             </button>
             {editing && (

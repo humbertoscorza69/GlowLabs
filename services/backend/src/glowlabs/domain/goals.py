@@ -38,9 +38,16 @@ METRICS_FOR_GOAL_TYPE = {
     "sales": frozenset({"conversions", "revenue", "custom"}),
     "leads": frozenset({"leads", "conversions", "custom"}),
 }
+# Metrics that count things (people, views, clicks, leads) are plain numbers:
+# reach is never money or a percentage. Only "custom" is left unrestricted.
+COUNT_METRICS = (
+    "reach", "impressions", "followers", "video_views", "profile_visits", "link_clicks",
+    "leads", "conversions",
+)
 UNITS_FOR_METRIC = {
     "revenue": frozenset({"currency"}),
     "engagement_rate": frozenset({"percent", "ratio"}),
+    **{metric: frozenset({"count"}) for metric in COUNT_METRICS},
 }
 MAX_TIMEFRAME_DAYS = 366 * 5
 
