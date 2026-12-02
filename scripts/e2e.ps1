@@ -11,7 +11,10 @@
   unless -Isolated is given: then the test stack uses its own ports (web 3200,
   API 8200), its own web build directory (apps\web\.next-isolated) and its own
   PID and log directory (.run\isolated), and a running application or demo is
-  left alone. Both share the database server, each with its own database.
+  left alone. The two modes never share a disposable resource: -Isolated uses
+  the database glowlabs_e2e_isolated and the storage directory
+  .run/isolated/e2e-storage, so a standard run and an isolated run on the
+  same database server cannot drop or rebuild each other's database.
   Everything this script starts is stopped at the end; the database server is
   left as it was found.
 .EXAMPLE
@@ -32,7 +35,8 @@ $callerRunDir = $env:GLOWLABS_RUN_DIR
 if ($Isolated) { $env:GLOWLABS_RUN_DIR = Join-Path (Split-Path -Parent $PSScriptRoot) '.run\isolated' }
 . "$PSScriptRoot\_common.ps1"
 
-$database = 'glowlabs_e2e'
+# One disposable database per mode: each run drops and rebuilds only its own.
+$database = if ($Isolated) { 'glowlabs_e2e_isolated' } else { 'glowlabs_e2e' }
 $storage  = Join-Path $RunDir 'e2e-storage'
 # The deterministic fake provider is switched on for this disposable stack only.
 $overrides = "GLOWLABS_DB_NAME=$database;GLOWLABS_STORAGE_ROOT=$storage;GLOWLABS_UPLOAD_MAX_BYTES=1048576;GLOWLABS_PROXY_JSON_MAX_BYTES=65536;GLOWLABS_SNAPSHOT_STEP_DELAY_MS=0;GLOWLABS_AI_PROVIDER=fake"
@@ -53,16 +57,19 @@ $databaseWasRunning = $false
 try {
     $cfg = Import-GlowEnv
     $dbPort = [int](Get-GlowSetting $cfg 'GLOWLABS_DB_PORT' '55432')
+    # Recorded before anything can fail: the cleanup below stops the database
+    # server only if this script started it, never one that was already running.
+    $databaseWasRunning = Test-PortListening $dbPort
     foreach ($setting in 'GLOWLABS_API_PORT', 'GLOWLABS_WEB_PORT') {
         $port = [int]$cfg[$setting]
         if (Test-PortListening $port) {
             throw "Port $port is in use. Stop the application first: scripts\stop.ps1 -KeepDatabase"
         }
     }
-    $databaseWasRunning = Test-PortListening $dbPort
     & "$PSScriptRoot\db.ps1" start
 
-    # Disposable by name: this script only ever drops glowlabs_e2e.
+    # Disposable by name: this script only ever drops the database of its mode.
+    if ($database -notin 'glowlabs_e2e', 'glowlabs_e2e_isolated') { throw "Refusing to rebuild '$database'." }
     Invoke-Native $VenvPython @('-m', 'glowlabs.db.provision', '--database', $database, '--drop')
     Invoke-Native $VenvPython @('-m', 'glowlabs.db.migrate', '--database', $database)
     Invoke-Native $VenvPython @('-m', 'glowlabs.seed', '--database', $database)

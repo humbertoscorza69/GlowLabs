@@ -43,12 +43,14 @@ $databaseWasRunning = $false
 try {
     $cfg = Import-GlowEnv
     $dbPort = [int](Get-GlowSetting $cfg 'GLOWLABS_DB_PORT' '55432')
+    # Recorded before anything can fail: the cleanup below stops the database
+    # server only if this script started it, never one that was already running.
+    $databaseWasRunning = Test-PortListening $dbPort
     foreach ($setting in 'GLOWLABS_API_PORT', 'GLOWLABS_WEB_PORT') {
         if (Test-PortListening ([int]$cfg[$setting])) {
             throw "Port $($cfg[$setting]) is in use. Stop the application first: scripts\stop.ps1 -KeepDatabase"
         }
     }
-    $databaseWasRunning = Test-PortListening $dbPort
     & "$PSScriptRoot\db.ps1" start
 
     # Disposable by name: this script only ever drops glowlabs_demo.

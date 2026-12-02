@@ -354,7 +354,7 @@ scripts\e2e.ps1 -Isolated           # next to a running application or demo (own
 
 Backend tests create and drop their own databases (`glowlabs_test*`) and use a
 temporary storage directory; they never touch the application database or
-files. `e2e.ps1` starts its own stack on a disposable database (`glowlabs_e2e`)
+files. `e2e.ps1` starts its own stack on a disposable database (`glowlabs_e2e`; `glowlabs_e2e_isolated` with `-Isolated`)
 and storage directory (`.run\e2e-storage`), without editing `.env`, and stops
 it afterwards. `scripts\test.ps1 -Suite e2e` still exists: it runs the browser
 tests against whatever stack is running and writes into its database.
