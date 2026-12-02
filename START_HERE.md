@@ -1,5 +1,29 @@
 # Inicio de sesión Codex
 
+## Current state — 2026-12-02, session 03 (Claude Code)
+
+Read [docs/sessions/2026-12-02-03.md](docs/sessions/2026-12-02-03.md); it
+starts with a five-minute demo path.
+
+- **New, awaiting independent review (not accepted):**
+  - goal form: count metrics (Reach and the like) take Number only; Revenue →
+    Reach clears Money and the currency; the form cannot be sent while the
+    rules are loading or failed ([docs/goals.md](docs/goals.md));
+  - a fake provider's failure is shown as simulated, no action needed
+    ([docs/providers.md](docs/providers.md));
+  - offline Evidence → Brief: job kind `evidence_brief`, contract
+    `evidence_brief.v1`, migration `0013`, brand page → goal → brief
+    ([docs/briefs.md](docs/briefs.md), ADR-027). Synthetic evidence, fixed
+    template, fake provider only.
+- **Schema head is `0013`.** Application databases untouched at `0008`.
+- **VS-01 is open.** Safari, clean machine, second machine, reboot: NOT RUN.
+- **Not done and not authorized:** real providers, CLI calls, Instagram
+  Skills, audiovisual analysis, Apify, Meta, the editing engine.
+- The owner's demo was left running on the code of `b00fb40`; it must be
+  restarted to show this session (command in the handoff).
+- Wanted from the owner and the partner: feedback on the brief's hook, shots
+  and call to action (questions in docs/briefs.md).
+
 ## Current state — 2026-12-02, session 02 (Claude Code)
 
 Read [docs/sessions/2026-12-02-02.md](docs/sessions/2026-12-02-02.md).

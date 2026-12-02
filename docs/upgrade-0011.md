@@ -2,14 +2,14 @@
 
 For the owner. Status on 2026-12-02: both application databases (portable
 PostgreSQL and Docker Compose, each with its own separate data) are at
-revision `0008`. The code now needs `0012` (it needed `0011` when this page
+revision `0008`. The code now needs `0013` (it needed `0011` when this page
 was first written; the file keeps its name). `scripts\start.ps1` refuses to
 start until this upgrade is done. **Nobody has run it on the application
 databases; it needs the owner's decision.**
 
 `scripts\migrate.ps1` always upgrades to the newest revision, so the steps
-below now end at `0012`. Where this page says "revision 0011" in an expected
-output, read `0012`.
+below now end at `0013`. Where this page says "revision 0011" or "revision
+0012" in an expected output, read `0013`.
 
 It was rehearsed on 2026-12-01 on disposable databases with representative
 synthetic data, on both engines: backup, restore of that backup into a
@@ -25,10 +25,13 @@ unchanged (session `docs/sessions/2026-12-01-04.md`).
 | `0010` | membership status, invitations, password-change support | untouched; every existing membership is `active` |
 | `0011` | sessions are issued by the database; invitation replacement rule | untouched; open sessions stay valid |
 | `0012` | jobs can carry an input and a second (synthetic) kind; usage rows can record a requested model | untouched; existing jobs get an empty input, existing usage rows no requested model |
+| `0013` | a third job kind is allowed (`evidence_brief`, the synthetic brief) | untouched; only the list of allowed kinds grows |
 
 Review state: `0008` and the corrections in `0011` are accepted by Codex.
 `0009` and `0010` were reviewed at commit `4717ef4`; that review asked for
-two corrections (ACC-R1, ACC-R2), which are what `0011` contains. `0012`
+two corrections (ACC-R1, ACC-R2), which are what `0011` contains. `0013`
+(session 2026-12-02-03) is **awaiting review**: tested from `0012` with
+existing rows and from an empty database, on disposable databases only. `0012`
 (session 2026-12-02-01) is **awaiting review**: it was tested from `0011`
 with existing rows and from an empty database, on disposable databases only,
 and has not been rehearsed from a copy at `0008` the way `0011` was. Waiting

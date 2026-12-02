@@ -116,8 +116,9 @@ page and what to look at there:
 | success, a model was requested | Succeeded | a synthetic result with a notice; requested model `anything-1` and reported model `fake-deterministic-1`, shown separately |
 | success, no usage and no model reported | Succeeded | tokens and cost "Unknown: the provider did not report it", never zero |
 | rate limited twice, then success | Succeeded, attempt 3 | two scheduled retries that wait at least the 2 s the provider asked for; three usage rows |
-| output that is not valid | Failed | the output is discarded; no result is stored |
-| the provider needs a new sign-in | Failed, attempt 1 | not retried |
+| output that is not valid | Failed | marked as a simulated failure; the output is discarded; no result is stored |
+| the provider needs a new sign-in | Failed, attempt 1 | not retried; the page says the failure is simulated and that nobody has to sign in |
+| synthetic brief for the goal "Saturday tasting bookings" | Succeeded | the goal, six invented observations, two hypotheses, then hook, beats, shots, call to action and how to measure; see [briefs.md](briefs.md) |
 
 **All of it is synthetic.** No AI is called, no credential is read, nothing
 is paid. It shows how GlowLabs records each outcome, not what a real
@@ -125,10 +126,11 @@ provider does. Details: [providers.md](providers.md).
 
 With `-KeepRunning`, sign in as `owner@aurora.test` and open the printed
 addresses. Things worth checking by hand: the goal form on a brand page
-(choose Engagement rate: Number is no longer offered; the Baseline and
-Target fields explain themselves; see [goals.md](goals.md)), and the
-synthetic brief example, which is a document, not a screen:
-[examples/synthetic-brief-v1.md](examples/synthetic-brief-v1.md).
+(Reach offers Number only; Engagement rate offers Percent and Ratio; going
+from Revenue to Reach removes Money and the currency; see
+[goals.md](goals.md)), and a brief of your own: on the brand page, **Briefs
+(synthetic preview)** → choose a goal → **Generate synthetic brief**. The
+demo path and the feedback to collect are in [briefs.md](briefs.md).
 
 ## Clicking through it (with `-KeepRunning`)
 
@@ -146,14 +148,17 @@ Fixture users; all share the generated password in your local `.env`
    Studio; the language selector switches between English and Spanish.
 2. **Brands** → Café Lumen: the goal created by the script is listed; create
    another one.
-3. **Create snapshot**: the job page shows progress, then the result, the
+3. **Briefs (synthetic preview)**: choose "Saturday tasting bookings",
+   press **Generate synthetic brief**, read the result; back on the brand
+   page, **Open brief** reopens it.
+4. **Create snapshot**: the job page shows progress, then the result, the
    audit trail, and "Usage and cost" with unknown values labelled as unknown.
-4. **Files**: upload an image, download it again.
-5. **Budgets**, **Members**, **Account**: owner pages.
-6. Sign out, sign in as `owner@boreal.test`: only Fjord Outdoor is visible.
+5. **Files**: upload an image, download it again.
+6. **Budgets**, **Members**, **Account**: owner pages.
+7. Sign out, sign in as `owner@boreal.test`: only Fjord Outdoor is visible.
    Pasting an address of the first tenant (a brand or a job) shows "not
    found".
-7. Sign in as `viewer@aurora.test`: no create buttons, no Budgets or Members.
+8. Sign in as `viewer@aurora.test`: no create buttons, no Budgets or Members.
 
 ## Automated evidence behind the demo
 

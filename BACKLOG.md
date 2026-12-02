@@ -1,5 +1,58 @@
 # Backlog ejecutable
 
+## Goal form regression, simulated failures, offline Evidence → Brief — 2026-12-02, session 03 (Claude Code): REVIEW, awaiting independent review
+
+Evidence and demo path: [docs/sessions/2026-12-02-03.md](docs/sessions/2026-12-02-03.md).
+Answers the block "Owner walkthrough — updated demo" below. Nothing is
+accepted. VS-01 remains open; its items are unchanged.
+
+| ID | Status | Done in this session | Pending |
+| --- | --- | --- | --- |
+| F1-03 | FIXED, review pending | Reach with Money reproduced (the server accepted any unit for Reach; Revenue → Reach kept Money; pending or failed rules offered every unit). Count metrics now take Number only, on the server and in the form; Revenue → Reach clears unit and currency on screen and in the request, in create and edit; with rules pending or failed the form explains and cannot be sent. [docs/goals.md](docs/goals.md), ADR-027 | Owner acceptance of the reported case. Open: should a count metric also take Percent? No database constraint for the new rule |
+| F2-01 | FIXED, review pending | A fake provider's failure is shown as simulated, needing no action; a real provider's message stays actionable (`error.provider`). [docs/providers.md](docs/providers.md) | Review |
+| F3 (preview, offline only) | REVIEW | Evidence → Brief: job kind `evidence_brief`, contract `evidence_brief.v1`, migration `0013`, request and reopen from the brand page, readable result. Synthetic evidence, fixed template, fake provider. [docs/briefs.md](docs/briefs.md), ADR-027 | Owner and partner feedback on hook, shots and CTA (questions in docs/briefs.md). Real provider, real evidence, review and approval of a brief: not started, in their phases |
+| F2-02, F3-01, F3-02, F3-04 | unchanged | Nothing. No CLI, Apify, Meta, scheduling or editing work | Their gates and the ten decisions of the F3 proposal |
+| F1-02 | REVIEW | Upgrade runbook now ends at `0013` | Owner authorization; application databases are at `0008` |
+| F1-07 | BLOCKED (partial) | Nothing new | Real Safari, clean machine, second machine, reboot: NOT RUN |
+
+Checks: backend **583 passed**; web typecheck clean, **27** unit tests;
+contract regenerated; **76** browser tests (Edge and Chrome) on the isolated
+stack next to the owner's demo; both demo scripts on an isolated stack
+(13 steps, 5 provider jobs, 1 brief). Migration `0013` tested from `0012`
+and from an empty database.
+NOT RUN: `scriptsdemo.ps1` as a whole and anything on ports 3100/8100
+(owner's demo), Docker Compose, Safari, clean machine, second machine,
+reboot, application database upgrade.
+
+Not addressed (Codex follow-up below): database-server ownership when both
+E2E modes cold-start at the same time. Unchanged; parallel cold starts are
+still not advertised.
+
+## Owner walkthrough — updated demo
+
+The owner inspected the synthetic provider jobs. The auth-required case
+failed once as designed. The rate-limited scenario succeeded on attempt
+three. Clarify in the demo error message that the sign-in failure is
+simulated and requires no action from the user.
+
+F1-03 follow-up: the owner screenshot shows Reach paired with Money and
+a visible currency input. Reproduce in the running build, including an
+initial rules request that is pending or unavailable and transitions from
+Revenue to Reach. The form should offer Number for Reach and clear the
+currency field. Acceptance remains pending for this case.
+
+## Codex follow-up — 2026-12-02
+
+At `b00fb40`, the retry parser guards large integers before float conversion
+and E2E modes use distinct disposable database names. The owner's demo web
+and API responded, including the database-backed health check.
+
+Before advertising concurrent cold starts of both E2E modes on one engine,
+address database-server ownership. If a run starts the shared server, its
+cleanup can stop it while the other run still needs it. Require a prestarted
+server for parallel runs or coordinate its lifecycle explicitly. Keep
+VS-01 open.
+
 ## Corrections to the Codex follow-up of 2026-12-02 (Claude Code): FIXED, awaiting Codex review
 
 Evidence: [docs/sessions/2026-12-02-02.md](docs/sessions/2026-12-02-02.md).
@@ -52,13 +105,13 @@ unchanged ([docs/acceptance/vs01-remaining.md](docs/acceptance/vs01-remaining.md
 Checks: backend 516 passed on portable and on Compose; web typecheck clean,
 19 unit tests; contract up to date; 62 browser tests (Edge and Chrome) on an
 isolated stack next to the owner's running demo; review probes passed.
-NOT RUN: `scripts\demo.ps1` as a whole (ports held by the owner's demo; its
+NOT RUN: `scriptsdemo.ps1` as a whole (ports held by the owner's demo; its
 two Python parts ran on an isolated stack), default-mode and Compose browser
 runs, the proxy probe.
 
 Review requests: migration `0012` and its downgrade rule; the retry rule
 (`retry_plan`); the confinement of the `fake_*` controls; the handler
-protocol's `usage` line; `scripts\e2e.ps1 -Isolated`.
+protocol's `usage` line; `scriptse2e.ps1 -Isolated`.
 
 ## Owner walkthrough — 2026-12-01
 
@@ -109,7 +162,7 @@ and Compose PostgreSQL stopped. The volume remained present. VS-01 stays open.
 ## Demo shutdown correction — 2026-12-01 (Claude Code): FIXED, awaiting independent review
 
 Evidence: [docs/sessions/2026-12-01-05.md](docs/sessions/2026-12-01-05.md).
-F1-07 follow-up from the Codex demo review below. `scripts\demo.ps1
+F1-07 follow-up from the Codex demo review below. `scriptsdemo.ps1
 -KeepRunning` now prints one copyable line that stops the demo on the engine
 and port it really runs on (Compose or portable) and restores the caller's
 overrides; runbook updated. Validated on Compose and on portable PostgreSQL
@@ -206,7 +259,7 @@ VS-01 is **not complete**.
 | ID | Status | Done in this session | Still missing |
 | --- | --- | --- | --- |
 | ACC-R1, ACC-R2 | ACCEPTED (Codex, `1b32c84`) | Compose validation that was pending: done, green | — |
-| F1-01 | REVIEW | Scripts use one effective database port (`doctor.ps1` schema check, `db.ps1` status/start); clear message when Windows has reserved a port; `scripts\demo.ps1` | Clean-machine install |
+| F1-01 | REVIEW | Scripts use one effective database port (`doctor.ps1` schema check, `db.ps1` status/start); clear message when Windows has reserved a port; `scriptsdemo.ps1` | Clean-machine install |
 | F1-02 | REVIEW | `0008` to `0011` rehearsed on disposable data on both engines with backup, restore and functional checks; owner runbook [docs/upgrade-0011.md](docs/upgrade-0011.md) | The upgrade of the application databases themselves: owner's decision |
 | F1-07 | BLOCKED (partial) | Scripted VS-01 demo (13 steps) green on both engines; runbook [docs/demo-vs01.md](docs/demo-vs01.md); full suites and browser suites green on both engines | Real Safari; clean machine; reboot; owner decisions (ADR-010, -014, -015, -023); Codex review |
 | F2-01 | TODO, proposal ready | Contract, fixtures and 13 acceptance cases as a proposal: [docs/proposals/f2-01-ai-provider.md](docs/proposals/f2-01-ai-provider.md) (ADR-025). **No code**: its dependencies F1-07 and F0-08 are not met | Decision whether the offline part may start before VS-01 closes; then implementation |

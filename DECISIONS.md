@@ -439,3 +439,44 @@ Not decided here: anything about real providers; the brief job kind
 (proposed in [docs/examples/synthetic-brief-v1.md](docs/examples/synthetic-brief-v1.md));
 the research slice (proposed in
 [docs/proposals/f3-research-slice.md](docs/proposals/f3-research-slice.md)).
+
+### ADR-027 — PROPOSED: offline Evidence → Brief as its own job kind; count metrics take Number only
+
+Date: 2026-12-02 (session 03). Status: implemented, **awaiting independent
+review**. Owner instruction for the scope: build the next offline slice,
+with an explicit, versioned brief contract, on the offline provider only.
+
+**Brief.**
+- A new job kind `evidence_brief` with the result contract
+  `evidence_brief.v1`; `structured_summary` is not extended. Migration
+  `0013` only widens the allowed kinds.
+- The caller names a goal. The server snapshots the goal into the job input
+  and names the evidence set; the provider cannot change either. The stored
+  result is composed by the platform from its own goal and evidence plus the
+  validated provider answer.
+- Validation is structural and referential: facts cite existing
+  observations, hypotheses are labelled and cite existing facts, the
+  evaluation's primary measure is the chosen goal and its source. This is
+  how "engagement never stands in for bookings" is enforced, not by wording.
+- Evidence is one synthetic set shipped in the package, the same for every
+  brand, pinned by a test to the reviewed example. Alternative rejected:
+  storing evidence per tenant now; that is the F3 data model and is not
+  decided.
+- The deterministic provider fills a fixed English template. It is labelled
+  as synthetic and as not an AI wherever it is shown.
+- Permissions are those of the offline slice (ADR-026). Nothing here decides
+  permissions, budgets or routing for real providers.
+
+**Simulated failures.** A provider's error is stored with the provider's
+name. The web shows a fake provider's error as simulated and needing no
+action; any other provider's error keeps its actionable message.
+
+**Goal units.** Metrics that count things (reach, impressions, followers,
+video views, profile visits, link clicks, leads, conversions) accept the
+unit Number only; only a custom metric is unrestricted. Enforced by the
+server's validation and published through `GET /goal-rules`. No database
+constraint was added, because existing rows may not satisfy it; a goal
+stored with another unit must be given a valid one when it is next changed.
+Reversible: the rule is one table in `glowlabs/domain/goals.py`.
+Open for the owner: whether any count metric should also accept Percent
+(for example "followers, +10 %"); today that is a custom metric.

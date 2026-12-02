@@ -129,6 +129,30 @@ Code: `retry_plan` in `glowlabs/worker/main.py`. Tests:
 | cancelled by a user | — | cancelled (the process tree is killed) |
 | attempt longer than `GLOWLABS_JOB_ATTEMPT_TIMEOUT_SECONDS` | `attempt_timeout` | retried (the existing backstop) |
 
+### Simulated failures say so
+
+The first five codes above describe the provider's answer. They are stored
+with the provider's name (`error.provider`), and the job page uses it:
+
+- provider `fake`: the page says the failure is **simulated**, produced on
+  purpose by the built-in fake, and that nobody has to do anything (no real
+  provider was called, nobody was signed out). Reported by the owner on
+  2026-12-02: "The AI provider needs to be signed in again" on a fake job
+  read as an instruction to log in.
+- any other provider: the actionable message is shown unchanged ("The AI
+  provider needs to be signed in again."). Nothing a real provider reports
+  is ever labelled simulated.
+
+Errors that are not the provider's answer (`invalid_result`,
+`attempt_timeout`, `provider_not_configured`) carry no provider name and
+are shown as before.
+
+## A second provider kind: `evidence_brief`
+
+The offline Evidence → Brief slice uses the same provider contract, handler
+protocol, retries and usage ledger with its own versioned result contract.
+See [briefs.md](briefs.md).
+
 ## Differences from the proposal
 
 - Retry delay: the proposal capped `max(backoff, retry_after)` at 300 s.
@@ -159,5 +183,5 @@ decision and follows [upgrade-0011.md](upgrade-0011.md), which now ends at
 - Real providers, their sign-in, permissions and spending controls (F2-02,
   F0-08, F2-05).
 - Model routing and mismatch warnings (F2-03).
-- A job kind whose output is a brief: see
-  [the synthetic example](examples/synthetic-brief-v1.md).
+- A real provider writing a brief. The offline version exists:
+  [briefs.md](briefs.md).
