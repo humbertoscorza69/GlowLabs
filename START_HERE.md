@@ -1,5 +1,19 @@
 # Inicio de sesión Codex
 
+## Current state — 2026-12-02, session 02 (Claude Code)
+
+Read [docs/sessions/2026-12-02-02.md](docs/sessions/2026-12-02-02.md).
+
+- **Fixed, awaiting Codex review:** the two findings of the Codex follow-up
+  of 2026-12-02 (oversized `retry_after_seconds`; shared E2E database name),
+  and a third defect found while verifying them (`e2e.ps1` and `demo.ps1`
+  stopped an already running database server when refusing to start).
+- **Incident:** that third defect stopped the database server of the owner's
+  demo for about nine minutes during verification. Restarted; no data
+  changed. Details in the handoff.
+- Everything of session 01 below is still awaiting review. VS-01 is open.
+  Application databases untouched at `0008`; `.env` unedited.
+
 ## Current state — 2026-12-02, session 01 (Claude Code)
 
 Read [docs/sessions/2026-12-02-01.md](docs/sessions/2026-12-02-01.md).

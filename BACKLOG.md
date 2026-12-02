@@ -1,5 +1,39 @@
 # Backlog ejecutable
 
+## Corrections to the Codex follow-up of 2026-12-02 (Claude Code): FIXED, awaiting Codex review
+
+Evidence: [docs/sessions/2026-12-02-02.md](docs/sessions/2026-12-02-02.md).
+Answers the block "Codex follow-up — 2026-12-02" below. Not accepted yet.
+VS-01 remains open.
+
+| Finding | Status | Change | Verified |
+| --- | --- | --- | --- |
+| F2-01 retry parser: an oversized JSON integer raised `OverflowError` | FIXED, review pending | `_retry_after` checks type, sign and size before any conversion; integers are only compared. Above 10^9: `retry_after_too_large`, sequence ends as `retry_after_exceeds_limit`. `retry_plan` is defensive in the same way. Valid minimum waits are unchanged | New tests through the handler protocol with a real handler process reproduce `OverflowError` on the old code and pass on the new; 69 retry and protocol tests passed |
+| E2E modes shared `glowlabs_e2e` | FIXED, review pending | `-Isolated` uses `glowlabs_e2e_isolated`; the script refuses any other name | Marker tables: an isolated run left `glowlabs_e2e` untouched; a standard-mode rebuild left `glowlabs_e2e_isolated` untouched |
+| **Found while verifying (new):** `e2e.ps1` and `demo.ps1` stopped a database server that was already running when they refused to start because a port was in use | FIXED, review pending | The "was the database running" fact is recorded before the port checks | Both scripts refused again with the server left running (same process) |
+
+**Incident, stated plainly:** that third defect was triggered during this
+session's verification and stopped the PostgreSQL server the owner's demo
+uses for about nine minutes (01:22 to 01:31 local time, 2026-12-02). It was
+a clean stop; the server was started again, the demo's API answers from its
+database, and no data was changed. Any job submitted to the demo in that
+window would have failed.
+
+## Codex follow-up — 2026-12-02
+
+Reviewed changes at `2207eb3`. F2-01 needs a retry-parser correction:
+an oversized JSON integer raises OverflowError in `_retry_after` instead
+of ending retries cleanly. Bound integers before float conversion and
+cover the handler protocol and worker outcome with a regression test.
+
+The standard and isolated E2E scripts also share the disposable database
+name `glowlabs_e2e`. Running them concurrently on the same engine can
+drop the other run's database. Give isolated mode its own database name
+before treating the two modes as safe to run side by side.
+
+Owner demo preserved. The synthetic brief and F3 proposal remain separate
+from live research. VS-01 remains open.
+
 ## Goal form fix, offline F2-01 slice, synthetic brief, F3 proposal — 2026-12-02 (Claude Code): REVIEW, awaiting Codex
 
 Evidence: [docs/sessions/2026-12-02-01.md](docs/sessions/2026-12-02-01.md).

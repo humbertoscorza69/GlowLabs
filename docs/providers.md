@@ -107,6 +107,11 @@ Resolves the review note of 2026-12-01.
   `retryable: false` and `retry_terminated` (`retry_after_exceeds_limit` or
   `retry_after_invalid`). The platform does not call early and does not hold
   a job for hours.
+- The value is checked before any conversion. A JSON integer of any size is
+  only compared, never turned into a float: above 10^9 it is carried as
+  `retry_after_too_large` (no number) and ends the sequence as
+  `retry_after_exceeds_limit`. Negative, non-numeric and non-finite values
+  end it as `retry_after_invalid`.
 - `max_attempts` still bounds everything.
 
 Code: `retry_plan` in `glowlabs/worker/main.py`. Tests:
