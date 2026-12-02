@@ -121,15 +121,27 @@ def parse_usage(raw: Any) -> dict[str, Any] | None:
     return usage
 
 
+# Above this a number is not carried as a wait at all, only as "too large".
+# JSON integers have no size limit; converting a huge one to float raises.
+RETRY_AFTER_CARRIED_MAX = 10**9
+
+
 def _retry_after(message: dict[str, Any], error: dict[str, Any]) -> None:
     """Copy a provider's minimum wait into ``error``. A value that cannot be
     understood is flagged rather than dropped: the caller must not retry
-    earlier than a minimum it could not read."""
+    earlier than a minimum it could not read. Every check happens before any
+    conversion to float, and integers are only ever compared."""
     if "retry_after_seconds" not in message:
         return
     value = message["retry_after_seconds"]
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
         error["retry_after_invalid"] = True
+    elif isinstance(value, float) and not math.isfinite(value):
+        error["retry_after_invalid"] = True
+    elif value < 0:
+        error["retry_after_invalid"] = True
+    elif value > RETRY_AFTER_CARRIED_MAX:
+        error["retry_after_too_large"] = True
     else:
         error["retry_after_seconds"] = float(value)
 

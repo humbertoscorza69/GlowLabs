@@ -60,9 +60,16 @@ def retry_plan(base_seconds: float, attempt: int, error: dict[str, Any]) -> tupl
     backoff = min(MAX_RETRY_DELAY_SECONDS, base_seconds * (2 ** (attempt - 1)))
     if error.get("retry_after_invalid"):
         return 0.0, "retry_after_invalid"
+    if error.get("retry_after_too_large"):
+        return 0.0, "retry_after_exceeds_limit"
     retry_after = error.get("retry_after_seconds")
     if retry_after is None:
         return backoff, None
+    if isinstance(retry_after, bool) or not isinstance(retry_after, (int, float)) or retry_after != retry_after:
+        return 0.0, "retry_after_invalid"  # defensive: the runner already checked
+    # Compared before any conversion: an integer of any size compares safely.
+    if retry_after < 0:
+        return 0.0, "retry_after_invalid"
     if retry_after > MAX_HONORED_RETRY_AFTER_SECONDS:
         return 0.0, "retry_after_exceeds_limit"
     return max(backoff, float(retry_after)), None

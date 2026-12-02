@@ -100,6 +100,43 @@ def test_a_provider_minimum_above_the_limit_ends_the_sequence(
     assert len(usage_rows(owner_engine, job_id)) == 1
 
 
+HUGE = "1" + "0" * 400  # a valid JSON integer far beyond what a float can hold
+
+
+def test_retry_plan_never_converts_before_checking():
+    assert retry_plan(2.0, 1, {"retry_after_too_large": True}) == (0.0, "retry_after_exceeds_limit")
+    assert retry_plan(2.0, 1, {"retry_after_seconds": int(HUGE)}) == (0.0, "retry_after_exceeds_limit")
+    assert retry_plan(2.0, 1, {"retry_after_seconds": float("inf")}) == (0.0, "retry_after_exceeds_limit")
+    assert retry_plan(2.0, 1, {"retry_after_seconds": float("nan")}) == (0.0, "retry_after_invalid")
+    assert retry_plan(2.0, 1, {"retry_after_seconds": -1}) == (0.0, "retry_after_invalid")
+    assert retry_plan(2.0, 1, {"retry_after_seconds": "9"}) == (0.0, "retry_after_invalid")
+    # Valid minimums are still honoured in full, integer or float.
+    assert retry_plan(2.0, 1, {"retry_after_seconds": 600}) == (600.0, None)
+    assert retry_plan(2.0, 1, {"retry_after_seconds": 3600}) == (3600.0, None)
+
+
+@pytest.mark.parametrize("value", [HUGE, "1000000001", "1e300", "-" + HUGE])
+def test_an_oversized_provider_minimum_ends_the_sequence_cleanly(
+    value, palice, ids, provider_settings, worker_engine, owner_engine, tmp_path
+):
+    """Codex review of 2207eb3: an oversized JSON integer raised OverflowError
+    in the runner. Through the handler protocol, with a real handler process."""
+    job_id = submit_ok(palice, ids["org_a"], ids["brand_a"], {"fake_behavior": "ok"})
+    worker = Worker(provider_settings, worker_engine, handler_command=script(tmp_path, [_rate_limited(value)], exit_code=1))
+    assert worker.run_once()  # no exception escapes the worker
+    job = job_row(owner_engine, job_id)
+    assert (job["status"], job["attempt"]) == ("failed", 1) and job["finished_at"] is not None
+    reason = "retry_after_invalid" if value.startswith("-") else "retry_after_exceeds_limit"
+    assert job["error"] == {"code": "rate_limited", "retryable": False,
+                            ("retry_after_invalid" if value.startswith("-") else "retry_after_too_large"): True,
+                            "retry_terminated": reason}
+    assert job["lease_owner"] is None
+    assert [a["action"] for a in audit_actions(owner_engine, job_id)][-1] == "job.failed"
+    (usage,) = usage_rows(owner_engine, job_id)
+    assert (usage["outcome"], usage["tokens_null_reason"]) == ("failed", "attempt_did_not_complete")
+    assert worker.run_once() is False and _claim_nothing(worker_engine)
+
+
 @pytest.mark.parametrize("value", ['"soon"', "-3", "true"])
 def test_an_unreadable_provider_minimum_ends_the_sequence(
     value, palice, ids, provider_settings, worker_engine, owner_engine, tmp_path
