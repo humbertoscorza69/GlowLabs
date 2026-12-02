@@ -1863,7 +1863,8 @@
           "kind": {
             "enum": [
               "brand_snapshot",
-              "structured_summary"
+              "structured_summary",
+              "evidence_brief"
             ],
             "title": "Kind",
             "type": "string"
@@ -1954,6 +1955,18 @@
             "title": "Brand Id",
             "type": "string"
           },
+          "goal_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Goal Id"
+          },
           "input": {
             "anyOf": [
               {
@@ -1967,7 +1980,8 @@
           "kind": {
             "enum": [
               "brand_snapshot",
-              "structured_summary"
+              "structured_summary",
+              "evidence_brief"
             ],
             "title": "Kind",
             "type": "string"
@@ -2066,7 +2080,8 @@
           "kind": {
             "enum": [
               "brand_snapshot",
-              "structured_summary"
+              "structured_summary",
+              "evidence_brief"
             ],
             "title": "Kind",
             "type": "string"
@@ -2263,7 +2278,8 @@
           "kind": {
             "enum": [
               "brand_snapshot",
-              "structured_summary"
+              "structured_summary",
+              "evidence_brief"
             ],
             "title": "Kind",
             "type": "string"
@@ -5046,6 +5062,27 @@
                 }
               ],
               "title": "Brand Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "brand_snapshot",
+                    "structured_summary",
+                    "evidence_brief"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
             }
           },
           {

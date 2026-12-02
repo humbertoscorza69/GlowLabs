@@ -13,6 +13,8 @@ from __future__ import annotations
 
 import time
 
+from glowlabs.domain import brief
+from glowlabs.domain.brief_template import draft_brief
 from glowlabs.domain.summary import FAKE_BEHAVIORS, summarize_brand
 from glowlabs.providers.base import (
     NOT_APPLICABLE_SUBSCRIPTION,
@@ -53,13 +55,15 @@ class FakeProvider:
             installed=True,
             version="1",
             authenticated=None,
-            capabilities=("structured_summary",),
+            capabilities=("structured_summary", brief.KIND),
             evidence="built-in deterministic fake; offline; synthetic output only",
         )
 
     def execute(self, task: ProviderTask) -> ProviderResult:
         options = task.input
-        behavior = options.get("fake_behavior")
+        is_brief = task.task_kind == brief.KIND
+        # A brief is requested without simulated-outcome controls: it succeeds.
+        behavior = options.get("fake_behavior", "ok" if is_brief else None)
         if behavior not in FAKE_BEHAVIORS:
             raise ProviderUnavailable("unknown fake behaviour")
         model = FAKE_MODEL if options.get("fake_report_model", True) else None
@@ -85,4 +89,8 @@ class FakeProvider:
             return ProviderResult(output, model, _NOT_REPORTED)
 
         usage = _NOT_REPORTED if behavior == "ok_usage_unavailable" else _REPORTED
+        if is_brief:
+            # A fixed template filled with the brand and the goal: not an AI.
+            output = draft_brief(options.get("brand") or {}, options.get("goal") or {})
+            return ProviderResult(output, model, usage)
         return ProviderResult(summarize_brand(options.get("brand") or {}), model, usage)

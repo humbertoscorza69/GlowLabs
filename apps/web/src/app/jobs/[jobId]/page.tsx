@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useState } from "react";
+import { BriefResult } from "@/components/brief-result";
 import { AuditTable, UsageTable } from "@/components/records";
 import { ErrorMessage, StatusBadge, usePolling } from "@/components/ui";
 import { useLocale } from "@/i18n/LocaleProvider";
@@ -14,6 +15,7 @@ import {
   type UsageEvent,
   api,
 } from "@/lib/api";
+import { asBrief, isSimulatedFailure } from "@/lib/brief";
 import { useSession } from "@/lib/session";
 
 export default function JobPage() {
@@ -68,6 +70,10 @@ export default function JobPage() {
   const validation = result?.result.validation;
   const completeness = result?.result.completeness;
   const summary = result?.schema_version === "structured_summary.v1" ? result.result : null;
+  const brief = asBrief(result?.schema_version, result?.result);
+  // A failure the fake provider produced on purpose needs no action from anyone.
+  const simulated = job ? isSimulatedFailure(job) : false;
+  const errorCode = job?.error && typeof job.error.code === "string" ? job.error.code : null;
 
   return (
     <>
@@ -112,10 +118,19 @@ export default function JobPage() {
               {job.error && (
                 <>
                   <dt>{t("jobs.error")}</dt>
-                  <dd>{tCode("errors", typeof job.error.code === "string" ? job.error.code : null, "errors.unknown")}</dd>
+                  <dd>
+                    {simulated
+                      ? tCode("simulatedErrors", errorCode, "errors.unknown")
+                      : tCode("errors", errorCode, "errors.unknown")}
+                  </dd>
                 </>
               )}
             </dl>
+            {simulated && (
+              <p className="notice" role="note" style={{ marginTop: "1rem" }}>
+                {t("jobs.simulatedNotice")}
+              </p>
+            )}
             {!finished && can("job:cancel") && (
               <div style={{ marginTop: "1rem" }}>
                 <ErrorMessage error={cancelError} />
@@ -136,6 +151,15 @@ export default function JobPage() {
             {!result && !finished && <p className="muted">{t("jobs.resultPending")}</p>}
             {!result && finished && job.status !== "succeeded" && (
               <p className="muted">{t("jobs.resultNone")}</p>
+            )}
+            {result && brief && (
+              <>
+                <BriefResult brief={brief} />
+                <details>
+                  <summary>{t("jobs.rawJson")}</summary>
+                  <pre className="json">{JSON.stringify(result.result, null, 2)}</pre>
+                </details>
+              </>
             )}
             {result && summary && (
               <>

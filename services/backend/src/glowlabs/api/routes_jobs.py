@@ -10,7 +10,7 @@ from sqlalchemy import text
 
 from glowlabs.api.deps import OrgContext, require_org
 from glowlabs.api.errors import ApiError, not_found
-from glowlabs.api.schemas import JobCreate
+from glowlabs.api.schemas import JobCreate, JobKind
 from glowlabs.api.schemas_out import (
     AuditEventList,
     JobCancelResult,
@@ -20,6 +20,8 @@ from glowlabs.api.schemas_out import (
     JobSubmitted,
     UsageEventList,
 )
+from glowlabs.domain import brief
+from glowlabs.domain.synthetic_evidence import DEFAULT_SET
 from glowlabs.jobs.queue import PROVIDER_KINDS, IdempotencyConflict, request_cancel, submit_job
 
 router = APIRouter(prefix="/api/v1/orgs/{org_id}", tags=["jobs"])
@@ -36,6 +38,35 @@ def _usage_row(row) -> dict:
     if data["cost_amount"] is not None:
         data["cost_amount"] = str(data["cost_amount"])  # decimal as string, never float
     return data
+
+
+def _brief_input(body: JobCreate, request: Request, ctx: OrgContext) -> dict:
+    """Input of an ``evidence_brief`` job: the chosen goal as it is now, and the
+    name of the synthetic evidence set. Both are read here, under the caller's
+    tenant; the caller only names a goal."""
+    if body.input is not None:
+        raise ApiError(422, "validation_error", "This job kind takes no input.",
+                       details=[{"field": "input", "code": "not_allowed_for_kind"}])
+    if body.goal_id is None:
+        raise ApiError(422, "validation_error", "A brief needs a goal.",
+                       details=[{"field": "goal_id", "code": "missing"}])
+    # Offline only: the deterministic fake must be switched on explicitly.
+    if request.app.state.settings.ai_provider != "fake":
+        raise ApiError(409, "provider_not_configured",
+                       "No AI provider is configured for this job kind.")
+    if not ctx.conn.execute(text("SELECT 1 FROM brands WHERE id = :id"), {"id": body.brand_id}).scalar():
+        raise not_found("brand_not_found")
+    # Row-level security limits this to the caller's organization; the brand
+    # condition keeps a goal of another brand of the same organization out.
+    goal = ctx.conn.execute(
+        text("SELECT * FROM brand_goals WHERE id = :id AND brand_id = :brand"),
+        {"id": body.goal_id, "brand": body.brand_id},
+    ).mappings().first()
+    if goal is None:
+        raise not_found("goal_not_found")
+    if goal["status"] == "archived":
+        raise ApiError(409, "goal_archived", "An archived goal cannot be used for a brief.")
+    return {"goal_id": str(goal["id"]), "goal": brief.goal_snapshot(dict(goal)), "evidence_set": DEFAULT_SET}
 
 
 def _require_job(ctx: OrgContext, job_id: UUID) -> dict:
@@ -57,7 +88,12 @@ def create_job(
 ) -> dict:
     ctx.require("job:submit")
     job_input: dict = {}
-    if body.kind in PROVIDER_KINDS:
+    if body.goal_id is not None and body.kind != brief.KIND:
+        raise ApiError(422, "validation_error", "This job kind takes no goal.",
+                       details=[{"field": "goal_id", "code": "not_allowed_for_kind"}])
+    if body.kind == brief.KIND:
+        job_input = _brief_input(body, request, ctx)
+    elif body.kind in PROVIDER_KINDS:
         if body.input is None:
             raise ApiError(422, "validation_error", "This job kind needs an input.",
                            details=[{"field": "input", "code": "missing"}])
@@ -101,6 +137,7 @@ def create_job(
 def list_jobs(
     ctx: OrgContext = Depends(require_org),
     brand_id: UUID | None = None,
+    kind: JobKind | None = None,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
 ) -> dict:
     ctx.require("job:read")
@@ -108,9 +145,10 @@ def list_jobs(
         text(
             f"SELECT {_JOB_COLUMNS} FROM jobs"
             " WHERE (CAST(:brand AS uuid) IS NULL OR brand_id = :brand)"
+            " AND (CAST(:kind AS text) IS NULL OR kind = :kind)"
             " ORDER BY created_at DESC, id LIMIT :limit"
         ),
-        {"brand": brand_id, "limit": limit},
+        {"brand": brand_id, "kind": kind, "limit": limit},
     ).mappings().all()
     return {"items": [dict(r) for r in rows]}
 

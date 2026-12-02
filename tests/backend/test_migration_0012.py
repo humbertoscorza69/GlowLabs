@@ -12,7 +12,6 @@ from sqlalchemy.exc import IntegrityError
 from glowlabs.db.migrate import downgrade, upgrade
 from glowlabs.db.provision import provision
 from glowlabs.seed import seed
-from test_migrations import HEAD
 
 DATABASE = "glowlabs_test_upgrade_0011"
 NEW_COLUMNS = {"jobs": "input", "usage_events": "requested_model"}
@@ -114,9 +113,9 @@ def test_upgrade_from_0011_keeps_every_row_and_applies_defaults(db):
     assert at_0011["revision"] == "0011" and len(rows_before["jobs"]) == 3 and len(rows_before["usage_events"]) == 3
     assert not {"input", "requested_model"} & {c[0] for c in at_0011["jobs.columns"] + at_0011["usage_events.columns"]}
 
-    upgrade(settings, DATABASE, "head")
+    upgrade(settings, DATABASE, "0012")
     at_head = _schema(owner)
-    assert at_head["revision"] == HEAD == "0012"
+    assert at_head["revision"] == "0012"
     # Every pre-existing value of every pre-existing column is unchanged.
     assert _rows(owner, without=True) == rows_before
     with owner.connect() as conn:
@@ -130,7 +129,7 @@ def test_upgrade_from_0011_keeps_every_row_and_applies_defaults(db):
 
 def test_constraints_of_the_new_columns(db):
     owner, ids = db["owner"], db["ids"]
-    upgrade(db["settings"], DATABASE, "head")
+    upgrade(db["settings"], DATABASE, "0012")
 
     def refused(constraint, fn):
         with pytest.raises(IntegrityError, match=constraint):
@@ -167,7 +166,7 @@ def test_downgrade_without_new_data_restores_0011_exactly_and_upgrade_works_agai
     at_0011 = _schema(owner)
     assert at_0011["revision"] == "0011"
     rows_0011 = _rows(owner, without=False)
-    upgrade(settings, DATABASE, "head")
+    upgrade(settings, DATABASE, "0012")
     at_head = _schema(owner)
     downgrade(settings, DATABASE, "0011")
     assert _schema(owner) == at_0011 and _rows(owner, without=False) == rows_0011
@@ -176,14 +175,14 @@ def test_downgrade_without_new_data_restores_0011_exactly_and_upgrade_works_agai
     assert ("jobs_kind_check", "c", "CHECK ((kind = 'brand_snapshot'::text))") in at_0011["jobs.constraints"]
     assert not [c for c in at_0011["jobs.constraints"] + at_0011["usage_events.constraints"]
                 if c[0] in ("jobs_input_object", "usage_requested_model_length")]
-    upgrade(settings, DATABASE, "head")
+    upgrade(settings, DATABASE, "0012")
     assert _schema(owner) == at_head
 
 
 @pytest.mark.parametrize("blocker", ["new_kind_job", "non_empty_input", "requested_model"])
 def test_downgrade_is_refused_whole_once_new_facts_exist(db, blocker):
     owner, ids, settings = db["owner"], db["ids"], db["settings"]
-    upgrade(settings, DATABASE, "head")
+    upgrade(settings, DATABASE, "0012")
     with owner.begin() as conn:
         if blocker == "new_kind_job":
             _insert_job(conn, ids, kind="structured_summary", job_input="{}", key="blocker-k-0001")
@@ -207,4 +206,4 @@ def test_downgrade_is_refused_whole_once_new_facts_exist(db, blocker):
         conn.execute(text("DELETE FROM jobs WHERE idempotency_key LIKE 'blocker-k-%'"))
     downgrade(settings, DATABASE, "0011")
     assert _schema(owner)["revision"] == "0011"
-    upgrade(settings, DATABASE, "head")
+    upgrade(settings, DATABASE, "0012")

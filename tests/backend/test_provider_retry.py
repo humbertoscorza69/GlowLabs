@@ -93,7 +93,7 @@ def test_a_provider_minimum_above_the_limit_ends_the_sequence(
     assert worker.run_once()
     job = job_row(owner_engine, job_id)
     assert job["status"] == "failed" and job["attempt"] == 1 and job["finished_at"] is not None
-    assert job["error"] == {"code": "rate_limited", "retryable": False,
+    assert job["error"] == {"code": "rate_limited", "retryable": False, "provider": "fake",
                             "retry_after_seconds": 7200.0, "retry_terminated": "retry_after_exceeds_limit"}
     assert [a["action"] for a in audit_actions(owner_engine, job_id)][-1] == "job.failed"
     assert worker.run_once() is False and _claim_nothing(worker_engine)
@@ -127,7 +127,7 @@ def test_an_oversized_provider_minimum_ends_the_sequence_cleanly(
     job = job_row(owner_engine, job_id)
     assert (job["status"], job["attempt"]) == ("failed", 1) and job["finished_at"] is not None
     reason = "retry_after_invalid" if value.startswith("-") else "retry_after_exceeds_limit"
-    assert job["error"] == {"code": "rate_limited", "retryable": False,
+    assert job["error"] == {"code": "rate_limited", "retryable": False, "provider": "fake",
                             ("retry_after_invalid" if value.startswith("-") else "retry_after_too_large"): True,
                             "retry_terminated": reason}
     assert job["lease_owner"] is None

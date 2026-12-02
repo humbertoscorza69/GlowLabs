@@ -63,7 +63,9 @@ test("provider job: rejected output is discarded and unknown usage is explained"
 
   await page.goto(`/jobs/${jobId}`);
   await expect(page.getByRole("status")).toContainText("Failed", { timeout: 30_000 });
-  await expect(page.locator("main")).toContainText("did not match the expected format");
+  // The fake produced this on purpose: the page says so and asks for nothing.
+  await expect(page.locator("main")).toContainText("returned badly formed output on purpose");
+  await expect(page.locator("main")).toContainText("Simulated failure.");
   await expect(page.locator("main")).not.toContainText("Sure! Here is");
 
   const usage = page.locator("section", { has: page.getByRole("heading", { name: "Usage and cost", exact: true }) });
@@ -71,4 +73,24 @@ test("provider job: rejected output is discarded and unknown usage is explained"
   await expect(row).toContainText("Not specified");
   await expect(row).toContainText("Not reported");
   await expect(row).toContainText("Unknown: the provider did not report it");
+});
+
+test("provider job: a simulated sign-in failure says that no action is needed, in both languages", async ({ page }) => {
+  await signIn(page, USERS.auroraOwner);
+  const jobId = await submitSummary(page, { fake_behavior: "auth_required" });
+
+  await page.goto(`/jobs/${jobId}`);
+  await expect(page.getByRole("status")).toContainText("Failed", { timeout: 30_000 });
+  const main = page.locator("main");
+  await expect(main).toContainText("Simulated: the fake provider pretended that a new sign-in was needed.");
+  await expect(main).toContainText("You do not need to sign in anywhere.");
+  await expect(main.getByRole("note")).toContainText("You do not need to do anything");
+  // The actionable wording of a real provider is not shown for a fake run.
+  await expect(main).not.toContainText("The AI provider needs to be signed in again.");
+
+  await page.locator("#language-select").selectOption("es");
+  await expect(main).toContainText("No tienes que iniciar sesión en ningún sitio.");
+  await expect(main.getByRole("note")).toContainText("Fallo simulado.");
+  await expect(main).not.toContainText("Hay que volver a iniciar sesión en el proveedor de IA.");
+  await page.locator("#language-select").selectOption("en");
 });

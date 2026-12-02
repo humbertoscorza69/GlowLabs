@@ -81,7 +81,7 @@ class BrandUpdate(_Strict):
     instagram_handle: str | None = Field(default=None, max_length=31)
 
 
-JobKind = Literal["brand_snapshot", "structured_summary"]
+JobKind = Literal["brand_snapshot", "structured_summary", "evidence_brief"]
 
 
 class StructuredSummaryInput(_Strict):
@@ -104,6 +104,8 @@ class JobCreate(_Strict):
     brand_id: UUID
     # Required for ``structured_summary``; must be absent for ``brand_snapshot``.
     input: StructuredSummaryInput | None = None
+    # Required for ``evidence_brief`` (a goal of that brand); absent otherwise.
+    goal_id: UUID | None = None
 
     @model_validator(mode="before")
     @classmethod

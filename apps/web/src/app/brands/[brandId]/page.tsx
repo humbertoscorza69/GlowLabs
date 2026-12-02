@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AssetsSection } from "@/components/assets";
+import { BriefsSection } from "@/components/briefs";
 import { GoalsSection } from "@/components/goals";
 import { ErrorMessage, StatusBadge, usePolling } from "@/components/ui";
 import { useLocale } from "@/i18n/LocaleProvider";
@@ -31,6 +32,7 @@ export default function BrandDetailPage() {
   const [error, setError] = useState<unknown>(null);
   const [submitError, setSubmitError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
+  const [goalsVersion, setGoalsVersion] = useState(0);
   // One key per intent to create a snapshot. A double click or a retry after a
   // network error reuses it, so the server creates a single job.
   const idempotencyKey = useRef(newIdempotencyKey());
@@ -95,7 +97,14 @@ export default function BrandDetailPage() {
             </dl>
           </section>
 
-          {orgId && <GoalsSection orgId={orgId} brandId={brandId} canWrite={can("goal:write")} />}
+          {orgId && (
+            <GoalsSection orgId={orgId} brandId={brandId} canWrite={can("goal:write")}
+                          onChanged={() => setGoalsVersion((version) => version + 1)} />
+          )}
+          {orgId && (
+            <BriefsSection orgId={orgId} brandId={brandId} canSubmit={can("job:submit")}
+                           goalsVersion={goalsVersion} />
+          )}
           {orgId && <AssetsSection orgId={orgId} brandId={brandId} canWrite={can("asset:write")} />}
 
           <section className="card" aria-labelledby="snapshot-title">

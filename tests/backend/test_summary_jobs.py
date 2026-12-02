@@ -103,7 +103,7 @@ def test_cases_4_and_5_rejected_output_is_never_stored_or_logged(
     expected = CASES[case]["job"]
     job = job_row(owner_engine, job_id)
     assert (job["status"], job["attempt"]) == (expected["status"], expected["attempts"])
-    assert job["error"] == {"code": "invalid_output", "retryable": False}
+    assert job["error"] == {"code": "invalid_output", "retryable": False, "provider": "fake"}
     assert scalar(owner_engine, "SELECT count(*) FROM job_results") == 0
     assert palice.get(api(org, f"{job_id}/result")).status_code == 404
 
@@ -128,7 +128,8 @@ def test_case_7_auth_required_fails_at_once_without_detail(
     job_id = submit_ok(palice, ids["org_a"], ids["brand_a"], CASES[7]["input"])
     run_one(provider_settings, worker_engine)
     job = job_row(owner_engine, job_id)
-    assert (job["status"], job["attempt"], job["error"]) == ("failed", 1, {"code": "auth_required", "retryable": False})
+    assert (job["status"], job["attempt"], job["error"]) == (
+        "failed", 1, {"code": "auth_required", "retryable": False, "provider": "fake"})
     (row,) = usage_rows(owner_engine, job_id)
     assert row["outcome"] == "failed" and row["model"] is None
     assert_shape(row, "attempt_did_not_complete")

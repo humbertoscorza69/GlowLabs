@@ -62,7 +62,7 @@ class JobOut(BaseModel):
     id: UUID
     organization_id: UUID
     brand_id: UUID
-    kind: Literal["brand_snapshot", "structured_summary"]
+    kind: Literal["brand_snapshot", "structured_summary", "evidence_brief"]
     # The validated input of the kind; ``{}`` for a kind that takes none.
     input: dict[str, Any]
     schema_version: str
@@ -96,7 +96,7 @@ class JobResultOut(BaseModel):
     job_id: UUID
     schema_version: str
     # Shape defined by ``schema_version`` (see glowlabs.domain.snapshot and
-    # glowlabs.domain.summary).
+    # glowlabs.domain.summary and glowlabs.domain.brief).
     result: dict[str, Any]
     result_hash: str
     attempt: int

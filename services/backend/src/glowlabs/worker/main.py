@@ -27,7 +27,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from glowlabs.config import Settings, get_settings
 from glowlabs.db.engine import make_engine, tenant_tx
 from glowlabs.budgets import service as budgets
-from glowlabs.domain import summary
+from glowlabs.domain import brief, summary
 from glowlabs.domain.snapshot import SCHEMA_VERSION
 from glowlabs.jobs import queue
 from glowlabs.jobs.queue import Claim, StaleLeaseError, Usage
@@ -42,6 +42,12 @@ MAX_RETRY_DELAY_SECONDS = 300.0
 MAX_HONORED_RETRY_AFTER_SECONDS = 3600.0
 ATTEMPT_DID_NOT_COMPLETE = "attempt_did_not_complete"
 BUDGET_SWEEP_SECONDS = 60.0
+# Errors that describe the provider's answer. They are stored with the
+# provider's name, so a reader can tell a simulated failure of the fake from
+# a real one that needs action.
+PROVIDER_ERROR_CODES = frozenset({
+    "auth_required", "rate_limited", "provider_timeout", "provider_unavailable", "invalid_output",
+})
 
 _BRAND_FIELDS = (
     "id, organization_id, version, name, slug, industry, description, audience,"
@@ -321,6 +327,8 @@ class Worker:
         error = outcome.error or {"code": "handler_crashed", "retryable": True}
         if outcome.kind == "shutdown":
             error = {"code": "worker_shutdown", "retryable": True}
+        if provider_facts.get("provider") and error.get("code") in PROVIDER_ERROR_CODES:
+            error = {**error, "provider": provider_facts["provider"]}
         usage.outcome = "failed"
         delay = 0.0
         if outcome.kind != "shutdown" and error.get("retryable"):
@@ -347,6 +355,8 @@ class Worker:
             return "invalid_result"
         if kind == summary.KIND:
             return "invalid_result" if summary.output_problem(result) else None
+        if kind == brief.KIND:
+            return brief.result_problem(result)
         if result.get("schema_version") != SCHEMA_VERSION:
             return "unexpected_schema_version"
         for key in ("brand", "validation", "completeness", "profile_hash"):

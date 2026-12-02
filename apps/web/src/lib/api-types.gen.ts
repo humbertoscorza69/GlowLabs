@@ -1291,7 +1291,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "brand_snapshot" | "structured_summary";
+            kind: "brand_snapshot" | "structured_summary" | "evidence_brief";
             /** Max Attempts */
             max_attempts: number;
             /**
@@ -1320,12 +1320,14 @@ export interface components {
              * Format: uuid
              */
             brand_id: string;
+            /** Goal Id */
+            goal_id?: string | null;
             input?: components["schemas"]["StructuredSummaryInput"] | null;
             /**
              * Kind
              * @enum {string}
              */
-            kind: "brand_snapshot" | "structured_summary";
+            kind: "brand_snapshot" | "structured_summary" | "evidence_brief";
         };
         /** JobList */
         JobList: {
@@ -1372,7 +1374,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "brand_snapshot" | "structured_summary";
+            kind: "brand_snapshot" | "structured_summary" | "evidence_brief";
             /** Max Attempts */
             max_attempts: number;
             /**
@@ -1459,7 +1461,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "brand_snapshot" | "structured_summary";
+            kind: "brand_snapshot" | "structured_summary" | "evidence_brief";
             /** Max Attempts */
             max_attempts: number;
             /**
@@ -2881,6 +2883,7 @@ export interface operations {
         parameters: {
             query?: {
                 brand_id?: string | null;
+                kind?: ("brand_snapshot" | "structured_summary" | "evidence_brief") | null;
                 limit?: number;
             };
             header?: never;
