@@ -1,5 +1,26 @@
 # Backlog ejecutable
 
+## Offline conversation workflow (comment → reply intent → lead → handoff) — 2026-12-05, session 01 (Claude Code): REVIEW, awaiting independent review
+
+Evidence and demo path: [docs/sessions/2026-12-05-01.md](docs/sessions/2026-12-05-01.md).
+Description, reuse table and Meta boundary: [docs/conversations.md](docs/conversations.md).
+Nothing is accepted. VS-01 remains open; its items are unchanged.
+
+| ID | Status | Done in this session | Pending |
+| --- | --- | --- | --- |
+| CONV-01 (roadmap step 6, dry run) | REVIEW | Synthetic Instagram comment containing `price` → deterministic policy gate → one simulated reply intent (never sent) → one tenant-scoped lead → one open handoff. Job kind `conversation_flow`, contract `conversation_flow.v1`, migration `0014`, flow `price_inquiry.v1`, brand-page section and trace page, `scripts\demo_conversation.py`. Flow shape, keyword matcher, condition operators and traversal adapted from ZernFlow `e33ed46` (MIT, [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)); OpenReply `553bd17` read as reference only. ADR-028 | Independent review. Open: should a denied reply still create the lead and handoff; who may read conversations |
+| CONV-02 direct Meta pilot | NOT STARTED, needs owner authorization | Boundary, settings and permissions to verify, and test list written down in docs/conversations.md | Depends on CONV-01 review and on verifying official Meta documentation. Acceptance: consent, webhook verification, deduplication and revocation tests pass on a test account, read-first, before any sending. The Meta app was not opened or changed |
+| CONV-03 visual builder, CONV-04 CRM pipeline | NOT STARTED | Nothing | After CONV-01 is accepted |
+| F1-02 | REVIEW | Schema head is now `0014` | Owner authorization; application databases are at `0008` |
+| F1-07 | BLOCKED (partial) | Nothing new | Real Safari, clean machine, second machine, reboot: NOT RUN |
+
+Checks: backend **746 passed**; web typecheck clean, **35** unit tests;
+contract regenerated; **80** browser tests (Edge and Chrome) on the isolated
+stack; migration `0014` from `0013`, from an empty database, and its
+downgrade policy; whole demo: see the handoff.
+NOT RUN: Docker Compose, Safari, clean machine, second machine, reboot,
+application database upgrade, any check of Meta documentation or policy.
+
 ## Goal form regression, simulated failures, offline Evidence → Brief — 2026-12-02, session 03 (Claude Code): REVIEW, awaiting independent review
 
 Evidence and demo path: [docs/sessions/2026-12-02-03.md](docs/sessions/2026-12-02-03.md).

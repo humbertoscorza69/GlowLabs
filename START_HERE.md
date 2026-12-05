@@ -1,5 +1,31 @@
 # Inicio de sesión Codex
 
+## Current state — 2026-12-05, session 01 (Claude Code)
+
+Read [docs/sessions/2026-12-05-01.md](docs/sessions/2026-12-05-01.md); it
+starts with a demo path.
+
+- **New, awaiting independent review (not accepted):** the offline
+  conversation workflow. A synthetic Instagram comment containing `price`
+  goes through a policy gate, records one simulated reply (never sent), one
+  lead and one handoff ([docs/conversations.md](docs/conversations.md),
+  ADR-028). Job kind `conversation_flow`, migration `0014`.
+- **Everything in it is simulated.** No Instagram account, no webhook, no
+  message, no provider. The messaging rules are placeholders, not verified
+  against Meta.
+- Parts adapted from ZernFlow (MIT): see
+  [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Upstream checkouts live
+  outside the repository, in `Desktop\GlowLabs-upstream`, read-only.
+- **Schema head is `0014`.** Application databases untouched at `0008`.
+- **VS-01 is open.** Safari, clean machine, second machine, reboot: NOT RUN.
+- **Not done and not authorized:** the direct Meta pilot (OAuth, webhook,
+  live sending), changes to the Meta app, real providers, Apify, editing.
+- A demo stack was left running at <http://127.0.0.1:3100> with this
+  session's code (stop command in the handoff).
+- The owner's uncommitted documents (`MASTER_SPEC.md`, `ROADMAP.md`, parts of
+  `BACKLOG.md` and `DECISIONS.md`, the reuse roadmap, `apps/landing/`) are
+  in the working tree and were not committed by this session.
+
 ## Current state — 2026-12-02, session 03 (Claude Code)
 
 Read [docs/sessions/2026-12-02-03.md](docs/sessions/2026-12-02-03.md); it

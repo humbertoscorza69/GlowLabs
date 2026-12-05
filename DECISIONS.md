@@ -480,3 +480,39 @@ stored with another unit must be given a valid one when it is next changed.
 Reversible: the rule is one table in `glowlabs/domain/goals.py`.
 Open for the owner: whether any count metric should also accept Percent
 (for example "followers, +10 %"); today that is a custom metric.
+
+### ADR-028 — PROPOSED: offline conversation workflow; workflow, policy and transport kept apart
+
+Date: 2026-12-05 (session 01). Status: implemented, **awaiting independent
+review**. Owner instruction for the scope: one offline Instagram
+conversation flow with synthetic events and a fake transport, reusing
+ZernFlow where it works and OpenReply as a reference.
+
+- **Three separate parts.** The flow interpreter returns what it wants done
+  and does nothing itself. The policy gate is a pure function of the reply
+  and stated facts. The transport is an interface with one fake
+  implementation. `dispatch` is the only place where they meet, and it asks
+  the gate first. Alternative rejected: ZernFlow's design, where each node
+  calls the provider and the database while it runs; the fake could not be
+  replaced without rewriting nodes.
+- **One runner.** A run is a job of the existing queue (`conversation_flow`),
+  one per stored event, with the event's id as idempotency key. Its outcome
+  (lead, reply intent, handoff, audit rows) is committed in the same
+  transaction as the job result. No second scheduler or session table.
+- **One contact store**: `contacts`, unique per brand, platform and platform
+  user; a lead is a contact in stage `lead`.
+- **Idempotency in constraints.** An event is unique by event id and by
+  comment id per organization; one intent per event and node; one handoff per
+  event.
+- **Simulation enforced by the schema.** Only `synthetic` events, `simulated`
+  intents and the `fake` transport can be stored at revision `0014`.
+- **Reuse.** ZernFlow `e33ed46` (MIT): flow shape, keyword matcher,
+  condition operators and traversal rule ported to Python with the notice
+  kept. OpenReply `553bd17` (MIT): reference only.
+- **Open.** A denied reply still creates the lead and the handoff. Sending
+  happens before commit, which is acceptable only for the fake: a live
+  transport needs the intent committed first (docs/conversations.md). The
+  policy limits are placeholders, not verified against Meta.
+
+Reversible: additive migration with a guarded downgrade; the slice is not
+referenced by any other feature.
