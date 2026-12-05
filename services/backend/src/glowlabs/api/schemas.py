@@ -81,7 +81,7 @@ class BrandUpdate(_Strict):
     instagram_handle: str | None = Field(default=None, max_length=31)
 
 
-JobKind = Literal["brand_snapshot", "structured_summary", "evidence_brief"]
+JobKind = Literal["brand_snapshot", "structured_summary", "evidence_brief", "conversation_flow"]
 
 
 class StructuredSummaryInput(_Strict):
@@ -100,7 +100,8 @@ class StructuredSummaryInput(_Strict):
 
 
 class JobCreate(_Strict):
-    kind: JobKind
+    # ``conversation_flow`` jobs are created by storing an event, never here.
+    kind: Literal["brand_snapshot", "structured_summary", "evidence_brief"]
     brand_id: UUID
     # Required for ``structured_summary``; must be absent for ``brand_snapshot``.
     input: StructuredSummaryInput | None = None
@@ -195,3 +196,27 @@ class GoalOut(BaseModel):
 
 class GoalList(BaseModel):
     items: list[GoalOut]
+
+
+class SyntheticEligibility(_Strict):
+    """Facts the messaging policy gate reads. In this slice they are stated by
+    whoever builds the synthetic event; nothing measures them."""
+
+    messaging_enabled: bool
+    comment_age_hours: float = Field(ge=0, le=100000)
+    commenter_is_account: bool = False
+
+
+_ExternalId = Annotated[str, Field(min_length=1, max_length=200, pattern=r"^[A-Za-z0-9._:\-]+$")]
+
+
+class SyntheticCommentCreate(_Strict):
+    """One invented Instagram comment. No field is read from Instagram."""
+
+    external_event_id: _ExternalId
+    post_id: _ExternalId
+    comment_id: _ExternalId
+    author_id: _ExternalId
+    author_username: str = Field(min_length=1, max_length=60, pattern=r"^[A-Za-z0-9._]+$")
+    text: str = Field(min_length=1, max_length=1000)
+    eligibility: SyntheticEligibility

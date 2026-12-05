@@ -34,17 +34,18 @@ from uuid import UUID
 
 from sqlalchemy import Connection, text
 
-from glowlabs.domain import brief, summary
+from glowlabs.domain import brief, conversation, summary
 from glowlabs.domain.snapshot import SCHEMA_VERSION, sha256_hex
 
 from glowlabs.jobs.records import Usage, audit, record_usage  # noqa: F401  (re-exported)
 
-JOB_KINDS = ("brand_snapshot", summary.KIND, brief.KIND)
+JOB_KINDS = ("brand_snapshot", summary.KIND, brief.KIND, conversation.KIND)
 # Result schema of each kind.
 SCHEMA_VERSIONS = {
     "brand_snapshot": SCHEMA_VERSION,
     summary.KIND: summary.SCHEMA_VERSION,
     brief.KIND: brief.SCHEMA_VERSION,
+    conversation.KIND: conversation.SCHEMA_VERSION,
 }
 # Kinds whose attempt makes one AI provider call.
 PROVIDER_KINDS = frozenset({summary.KIND, brief.KIND})

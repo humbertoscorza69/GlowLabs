@@ -70,6 +70,9 @@ try {
     Write-Host ''
     Write-Host '== Offline provider slice (F2-01): synthetic jobs with the fake provider =='
     Invoke-Native $VenvPython @((Join-Path $PSScriptRoot 'demo_f201.py'))
+    Write-Host ''
+    Write-Host '== Offline conversation workflow: synthetic comments, simulated replies =='
+    Invoke-Native $VenvPython @((Join-Path $PSScriptRoot 'demo_conversation.py'))
     $passed = $true
 } finally {
     if ($started -and $KeepRunning -and $passed) {

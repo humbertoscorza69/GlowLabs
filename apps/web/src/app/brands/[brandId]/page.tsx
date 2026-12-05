@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AssetsSection } from "@/components/assets";
 import { BriefsSection } from "@/components/briefs";
+import { ConversationsSection } from "@/components/conversations";
 import { GoalsSection } from "@/components/goals";
 import { ErrorMessage, StatusBadge, usePolling } from "@/components/ui";
 import { useLocale } from "@/i18n/LocaleProvider";
@@ -104,6 +105,10 @@ export default function BrandDetailPage() {
           {orgId && (
             <BriefsSection orgId={orgId} brandId={brandId} canSubmit={can("job:submit")}
                            goalsVersion={goalsVersion} />
+          )}
+          {orgId && (
+            <ConversationsSection orgId={orgId} brandId={brandId} canRead={can("conversation:read")}
+                                  canSimulate={can("conversation:simulate")} />
           )}
           {orgId && <AssetsSection orgId={orgId} brandId={brandId} canWrite={can("asset:write")} />}
 

@@ -750,6 +750,551 @@
         "title": "BudgetUpdate",
         "type": "object"
       },
+      "ContactOut": {
+        "properties": {
+          "brand_id": {
+            "format": "uuid",
+            "title": "Brand Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "event_count": {
+            "title": "Event Count",
+            "type": "integer"
+          },
+          "first_event_id": {
+            "format": "uuid",
+            "title": "First Event Id",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_event_id": {
+            "format": "uuid",
+            "title": "Last Event Id",
+            "type": "string"
+          },
+          "platform": {
+            "const": "instagram",
+            "title": "Platform",
+            "type": "string"
+          },
+          "platform_user_id": {
+            "title": "Platform User Id",
+            "type": "string"
+          },
+          "source": {
+            "const": "instagram_comment",
+            "title": "Source",
+            "type": "string"
+          },
+          "stage": {
+            "const": "lead",
+            "title": "Stage",
+            "type": "string"
+          },
+          "synthetic": {
+            "title": "Synthetic",
+            "type": "boolean"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "brand_id",
+          "platform",
+          "platform_user_id",
+          "username",
+          "stage",
+          "source",
+          "synthetic",
+          "first_event_id",
+          "last_event_id",
+          "event_count",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "ContactOut",
+        "type": "object"
+      },
+      "ConversationEventList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ConversationEventOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "ConversationEventList",
+        "type": "object"
+      },
+      "ConversationEventOut": {
+        "properties": {
+          "author_id": {
+            "title": "Author Id",
+            "type": "string"
+          },
+          "author_username": {
+            "title": "Author Username",
+            "type": "string"
+          },
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "brand_id": {
+            "format": "uuid",
+            "title": "Brand Id",
+            "type": "string"
+          },
+          "comment_id": {
+            "title": "Comment Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "denial_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Denial Reason"
+          },
+          "eligibility": {
+            "additionalProperties": true,
+            "title": "Eligibility",
+            "type": "object"
+          },
+          "external_event_id": {
+            "title": "External Event Id",
+            "type": "string"
+          },
+          "flow_name": {
+            "title": "Flow Name",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          },
+          "kind": {
+            "const": "comment",
+            "title": "Kind",
+            "type": "string"
+          },
+          "organization_id": {
+            "format": "uuid",
+            "title": "Organization Id",
+            "type": "string"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "enum": [
+                  "no_match",
+                  "reply_intended",
+                  "reply_denied",
+                  "no_reply"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "platform": {
+            "const": "instagram",
+            "title": "Platform",
+            "type": "string"
+          },
+          "post_id": {
+            "title": "Post Id",
+            "type": "string"
+          },
+          "processed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Processed At"
+          },
+          "source": {
+            "const": "synthetic",
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "organization_id",
+          "brand_id",
+          "platform",
+          "kind",
+          "source",
+          "external_event_id",
+          "post_id",
+          "comment_id",
+          "author_id",
+          "author_username",
+          "body",
+          "eligibility",
+          "flow_name",
+          "job_id",
+          "outcome",
+          "denial_reason",
+          "created_at",
+          "processed_at"
+        ],
+        "title": "ConversationEventOut",
+        "type": "object"
+      },
+      "ConversationEventSubmitted": {
+        "properties": {
+          "author_id": {
+            "title": "Author Id",
+            "type": "string"
+          },
+          "author_username": {
+            "title": "Author Username",
+            "type": "string"
+          },
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "brand_id": {
+            "format": "uuid",
+            "title": "Brand Id",
+            "type": "string"
+          },
+          "comment_id": {
+            "title": "Comment Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "denial_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Denial Reason"
+          },
+          "duplicate": {
+            "title": "Duplicate",
+            "type": "boolean"
+          },
+          "eligibility": {
+            "additionalProperties": true,
+            "title": "Eligibility",
+            "type": "object"
+          },
+          "external_event_id": {
+            "title": "External Event Id",
+            "type": "string"
+          },
+          "flow_name": {
+            "title": "Flow Name",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          },
+          "kind": {
+            "const": "comment",
+            "title": "Kind",
+            "type": "string"
+          },
+          "organization_id": {
+            "format": "uuid",
+            "title": "Organization Id",
+            "type": "string"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "enum": [
+                  "no_match",
+                  "reply_intended",
+                  "reply_denied",
+                  "no_reply"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "platform": {
+            "const": "instagram",
+            "title": "Platform",
+            "type": "string"
+          },
+          "post_id": {
+            "title": "Post Id",
+            "type": "string"
+          },
+          "processed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Processed At"
+          },
+          "source": {
+            "const": "synthetic",
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "organization_id",
+          "brand_id",
+          "platform",
+          "kind",
+          "source",
+          "external_event_id",
+          "post_id",
+          "comment_id",
+          "author_id",
+          "author_username",
+          "body",
+          "eligibility",
+          "flow_name",
+          "job_id",
+          "outcome",
+          "denial_reason",
+          "created_at",
+          "processed_at",
+          "duplicate"
+        ],
+        "title": "ConversationEventSubmitted",
+        "type": "object"
+      },
+      "ConversationJobOut": {
+        "properties": {
+          "attempt": {
+            "title": "Attempt",
+            "type": "integer"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "running",
+              "cancel_requested",
+              "retry_wait",
+              "succeeded",
+              "failed",
+              "cancelled",
+              "dead_letter"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "attempt",
+          "error",
+          "finished_at"
+        ],
+        "title": "ConversationJobOut",
+        "type": "object"
+      },
+      "ConversationTrace": {
+        "properties": {
+          "audit_events": {
+            "items": {
+              "$ref": "#/components/schemas/AuditEventOut"
+            },
+            "title": "Audit Events",
+            "type": "array"
+          },
+          "contacts": {
+            "items": {
+              "$ref": "#/components/schemas/ContactOut"
+            },
+            "title": "Contacts",
+            "type": "array"
+          },
+          "event": {
+            "$ref": "#/components/schemas/ConversationEventOut"
+          },
+          "handoffs": {
+            "items": {
+              "$ref": "#/components/schemas/HandoffOut"
+            },
+            "title": "Handoffs",
+            "type": "array"
+          },
+          "job": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConversationJobOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "notice": {
+            "title": "Notice",
+            "type": "string"
+          },
+          "policy": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy"
+          },
+          "reply_intents": {
+            "items": {
+              "$ref": "#/components/schemas/ReplyIntentOut"
+            },
+            "title": "Reply Intents",
+            "type": "array"
+          },
+          "simulated": {
+            "const": true,
+            "title": "Simulated",
+            "type": "boolean"
+          },
+          "steps": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Steps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "simulated",
+          "notice",
+          "event",
+          "job",
+          "policy",
+          "steps",
+          "reply_intents",
+          "contacts",
+          "handoffs",
+          "audit_events"
+        ],
+        "title": "ConversationTrace",
+        "type": "object"
+      },
       "GoalCreate": {
         "additionalProperties": false,
         "properties": {
@@ -1438,6 +1983,55 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "HandoffOut": {
+        "properties": {
+          "contact_id": {
+            "format": "uuid",
+            "title": "Contact Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "event_id": {
+            "format": "uuid",
+            "title": "Event Id",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "status": {
+            "const": "open",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "event_id",
+          "contact_id",
+          "job_id",
+          "reason",
+          "status",
+          "created_at"
+        ],
+        "title": "HandoffOut",
+        "type": "object"
+      },
       "Health": {
         "properties": {
           "status": {
@@ -1864,7 +2458,8 @@
             "enum": [
               "brand_snapshot",
               "structured_summary",
-              "evidence_brief"
+              "evidence_brief",
+              "conversation_flow"
             ],
             "title": "Kind",
             "type": "string"
@@ -2081,7 +2676,8 @@
             "enum": [
               "brand_snapshot",
               "structured_summary",
-              "evidence_brief"
+              "evidence_brief",
+              "conversation_flow"
             ],
             "title": "Kind",
             "type": "string"
@@ -2279,7 +2875,8 @@
             "enum": [
               "brand_snapshot",
               "structured_summary",
-              "evidence_brief"
+              "evidence_brief",
+              "conversation_flow"
             ],
             "title": "Kind",
             "type": "string"
@@ -2779,6 +3376,95 @@
         "title": "PasswordChange",
         "type": "object"
       },
+      "ReplyIntentOut": {
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "channel": {
+            "const": "instagram_private_reply",
+            "title": "Channel",
+            "type": "string"
+          },
+          "contact_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Id"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "event_id": {
+            "format": "uuid",
+            "title": "Event Id",
+            "type": "string"
+          },
+          "flow_name": {
+            "title": "Flow Name",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "node_id": {
+            "title": "Node Id",
+            "type": "string"
+          },
+          "policy": {
+            "additionalProperties": true,
+            "title": "Policy",
+            "type": "object"
+          },
+          "status": {
+            "const": "simulated",
+            "title": "Status",
+            "type": "string"
+          },
+          "transport": {
+            "const": "fake",
+            "title": "Transport",
+            "type": "string"
+          },
+          "transport_ref": {
+            "title": "Transport Ref",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "event_id",
+          "contact_id",
+          "job_id",
+          "flow_name",
+          "node_id",
+          "channel",
+          "body",
+          "status",
+          "transport",
+          "transport_ref",
+          "policy",
+          "created_at"
+        ],
+        "title": "ReplyIntentOut",
+        "type": "object"
+      },
       "ReservationList": {
         "properties": {
           "items": {
@@ -3073,6 +3759,94 @@
           "fake_behavior"
         ],
         "title": "StructuredSummaryInput",
+        "type": "object"
+      },
+      "SyntheticCommentCreate": {
+        "additionalProperties": false,
+        "description": "One invented Instagram comment. No field is read from Instagram.",
+        "properties": {
+          "author_id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9._:\\-]+$",
+            "title": "Author Id",
+            "type": "string"
+          },
+          "author_username": {
+            "maxLength": 60,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9._]+$",
+            "title": "Author Username",
+            "type": "string"
+          },
+          "comment_id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9._:\\-]+$",
+            "title": "Comment Id",
+            "type": "string"
+          },
+          "eligibility": {
+            "$ref": "#/components/schemas/SyntheticEligibility"
+          },
+          "external_event_id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9._:\\-]+$",
+            "title": "External Event Id",
+            "type": "string"
+          },
+          "post_id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9._:\\-]+$",
+            "title": "Post Id",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "external_event_id",
+          "post_id",
+          "comment_id",
+          "author_id",
+          "author_username",
+          "text",
+          "eligibility"
+        ],
+        "title": "SyntheticCommentCreate",
+        "type": "object"
+      },
+      "SyntheticEligibility": {
+        "additionalProperties": false,
+        "description": "Facts the messaging policy gate reads. In this slice they are stated by\nwhoever builds the synthetic event; nothing measures them.",
+        "properties": {
+          "comment_age_hours": {
+            "maximum": 100000.0,
+            "minimum": 0.0,
+            "title": "Comment Age Hours",
+            "type": "number"
+          },
+          "commenter_is_account": {
+            "default": false,
+            "title": "Commenter Is Account",
+            "type": "boolean"
+          },
+          "messaging_enabled": {
+            "title": "Messaging Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "messaging_enabled",
+          "comment_age_hours"
+        ],
+        "title": "SyntheticEligibility",
         "type": "object"
       },
       "UsageEventList": {
@@ -4203,6 +4977,135 @@
         ]
       }
     },
+    "/api/v1/orgs/{org_id}/brands/{brand_id}/conversation-events": {
+      "get": {
+        "operationId": "list_events_api_v1_orgs__org_id__brands__brand_id__conversation_events_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "brand_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Brand Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationEventList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Events",
+        "tags": [
+          "conversations"
+        ]
+      }
+    },
+    "/api/v1/orgs/{org_id}/brands/{brand_id}/conversation-events/synthetic": {
+      "post": {
+        "description": "Store one synthetic Instagram comment and queue its run. A repeated\nevent (same event id, or same comment id) returns the first one: 200,\n``duplicate: true``, and nothing new is queued or recorded.",
+        "operationId": "create_synthetic_comment_api_v1_orgs__org_id__brands__brand_id__conversation_events_synthetic_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "brand_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Brand Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SyntheticCommentCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationEventSubmitted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Synthetic Comment",
+        "tags": [
+          "conversations"
+        ]
+      }
+    },
     "/api/v1/orgs/{org_id}/brands/{brand_id}/goals": {
       "get": {
         "operationId": "list_goals_api_v1_orgs__org_id__brands__brand_id__goals_get",
@@ -4885,6 +5788,60 @@
         ]
       }
     },
+    "/api/v1/orgs/{org_id}/conversation-events/{event_id}": {
+      "get": {
+        "description": "Diagnostic view of one event: the event, its job, and every record the\nrun produced, each traceable to the post and the event.",
+        "operationId": "get_trace_api_v1_orgs__org_id__conversation_events__event_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationTrace"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Trace",
+        "tags": [
+          "conversations"
+        ]
+      }
+    },
     "/api/v1/orgs/{org_id}/invitations": {
       "get": {
         "operationId": "list_invitations_api_v1_orgs__org_id__invitations_get",
@@ -5074,7 +6031,8 @@
                   "enum": [
                     "brand_snapshot",
                     "structured_summary",
-                    "evidence_brief"
+                    "evidence_brief",
+                    "conversation_flow"
                   ],
                   "type": "string"
                 },

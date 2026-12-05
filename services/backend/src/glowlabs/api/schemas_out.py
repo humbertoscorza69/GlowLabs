@@ -62,7 +62,7 @@ class JobOut(BaseModel):
     id: UUID
     organization_id: UUID
     brand_id: UUID
-    kind: Literal["brand_snapshot", "structured_summary", "evidence_brief"]
+    kind: Literal["brand_snapshot", "structured_summary", "evidence_brief", "conversation_flow"]
     # The validated input of the kind; ``{}`` for a kind that takes none.
     input: dict[str, Any]
     schema_version: str
@@ -231,3 +231,103 @@ class LogoutAllResult(Ok):
 class Health(BaseModel):
     status: str
     version: str
+
+
+ConversationOutcome = Literal["no_match", "reply_intended", "reply_denied", "no_reply"]
+
+
+class ConversationEventOut(BaseModel):
+    id: UUID
+    organization_id: UUID
+    brand_id: UUID
+    platform: Literal["instagram"]
+    kind: Literal["comment"]
+    # Always ``synthetic`` in this slice: no event comes from Instagram.
+    source: Literal["synthetic"]
+    external_event_id: str
+    post_id: str
+    comment_id: str
+    author_id: str
+    author_username: str
+    body: str
+    eligibility: dict[str, Any]
+    flow_name: str
+    job_id: UUID | None
+    # ``null`` until the run has finished.
+    outcome: ConversationOutcome | None
+    denial_reason: str | None
+    created_at: datetime
+    processed_at: datetime | None
+
+
+class ConversationEventSubmitted(ConversationEventOut):
+    # True when this event (or this comment) had already been stored.
+    duplicate: bool
+
+
+class ConversationEventList(BaseModel):
+    items: list[ConversationEventOut]
+
+
+class ReplyIntentOut(BaseModel):
+    id: UUID
+    event_id: UUID
+    contact_id: UUID | None
+    job_id: UUID
+    flow_name: str
+    node_id: str
+    channel: Literal["instagram_private_reply"]
+    body: str
+    # Nothing is delivered in this slice.
+    status: Literal["simulated"]
+    transport: Literal["fake"]
+    transport_ref: str
+    policy: dict[str, Any]
+    created_at: datetime
+
+
+class ContactOut(BaseModel):
+    id: UUID
+    brand_id: UUID
+    platform: Literal["instagram"]
+    platform_user_id: str
+    username: str
+    stage: Literal["lead"]
+    source: Literal["instagram_comment"]
+    synthetic: bool
+    first_event_id: UUID
+    last_event_id: UUID
+    event_count: int
+    created_at: datetime
+    updated_at: datetime
+
+
+class HandoffOut(BaseModel):
+    id: UUID
+    event_id: UUID
+    contact_id: UUID
+    job_id: UUID
+    reason: str
+    status: Literal["open"]
+    created_at: datetime
+
+
+class ConversationJobOut(BaseModel):
+    id: UUID
+    status: JobStatus
+    attempt: int
+    error: dict[str, Any] | None
+    finished_at: datetime | None
+
+
+class ConversationTrace(BaseModel):
+    simulated: Literal[True]
+    notice: str
+    event: ConversationEventOut
+    job: ConversationJobOut | None
+    policy: dict[str, Any] | None
+    steps: list[dict[str, Any]]
+    reply_intents: list[ReplyIntentOut]
+    contacts: list[ContactOut]
+    handoffs: list[HandoffOut]
+    audit_events: list[AuditEventOut]

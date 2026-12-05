@@ -307,6 +307,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orgs/{org_id}/brands/{brand_id}/conversation-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Events */
+        get: operations["list_events_api_v1_orgs__org_id__brands__brand_id__conversation_events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org_id}/brands/{brand_id}/conversation-events/synthetic": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Synthetic Comment
+         * @description Store one synthetic Instagram comment and queue its run. A repeated
+         *     event (same event id, or same comment id) returns the first one: 200,
+         *     ``duplicate: true``, and nothing new is queued or recorded.
+         */
+        post: operations["create_synthetic_comment_api_v1_orgs__org_id__brands__brand_id__conversation_events_synthetic_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/orgs/{org_id}/brands/{brand_id}/goals": {
         parameters: {
             query?: never;
@@ -442,6 +481,27 @@ export interface paths {
         };
         /** List Reservations */
         get: operations["list_reservations_api_v1_orgs__org_id__budgets__budget_id__reservations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org_id}/conversation-events/{event_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Trace
+         * @description Diagnostic view of one event: the event, its job, and every record the
+         *     run produced, each traceable to the post and the event.
+         */
+        get: operations["get_trace_api_v1_orgs__org_id__conversation_events__event_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -904,6 +964,246 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** ContactOut */
+        ContactOut: {
+            /**
+             * Brand Id
+             * Format: uuid
+             */
+            brand_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Event Count */
+            event_count: number;
+            /**
+             * First Event Id
+             * Format: uuid
+             */
+            first_event_id: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Last Event Id
+             * Format: uuid
+             */
+            last_event_id: string;
+            /**
+             * Platform
+             * @constant
+             */
+            platform: "instagram";
+            /** Platform User Id */
+            platform_user_id: string;
+            /**
+             * Source
+             * @constant
+             */
+            source: "instagram_comment";
+            /**
+             * Stage
+             * @constant
+             */
+            stage: "lead";
+            /** Synthetic */
+            synthetic: boolean;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Username */
+            username: string;
+        };
+        /** ConversationEventList */
+        ConversationEventList: {
+            /** Items */
+            items: components["schemas"]["ConversationEventOut"][];
+        };
+        /** ConversationEventOut */
+        ConversationEventOut: {
+            /** Author Id */
+            author_id: string;
+            /** Author Username */
+            author_username: string;
+            /** Body */
+            body: string;
+            /**
+             * Brand Id
+             * Format: uuid
+             */
+            brand_id: string;
+            /** Comment Id */
+            comment_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Denial Reason */
+            denial_reason: string | null;
+            /** Eligibility */
+            eligibility: {
+                [key: string]: unknown;
+            };
+            /** External Event Id */
+            external_event_id: string;
+            /** Flow Name */
+            flow_name: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Job Id */
+            job_id: string | null;
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "comment";
+            /**
+             * Organization Id
+             * Format: uuid
+             */
+            organization_id: string;
+            /** Outcome */
+            outcome: ("no_match" | "reply_intended" | "reply_denied" | "no_reply") | null;
+            /**
+             * Platform
+             * @constant
+             */
+            platform: "instagram";
+            /** Post Id */
+            post_id: string;
+            /** Processed At */
+            processed_at: string | null;
+            /**
+             * Source
+             * @constant
+             */
+            source: "synthetic";
+        };
+        /** ConversationEventSubmitted */
+        ConversationEventSubmitted: {
+            /** Author Id */
+            author_id: string;
+            /** Author Username */
+            author_username: string;
+            /** Body */
+            body: string;
+            /**
+             * Brand Id
+             * Format: uuid
+             */
+            brand_id: string;
+            /** Comment Id */
+            comment_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Denial Reason */
+            denial_reason: string | null;
+            /** Duplicate */
+            duplicate: boolean;
+            /** Eligibility */
+            eligibility: {
+                [key: string]: unknown;
+            };
+            /** External Event Id */
+            external_event_id: string;
+            /** Flow Name */
+            flow_name: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Job Id */
+            job_id: string | null;
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "comment";
+            /**
+             * Organization Id
+             * Format: uuid
+             */
+            organization_id: string;
+            /** Outcome */
+            outcome: ("no_match" | "reply_intended" | "reply_denied" | "no_reply") | null;
+            /**
+             * Platform
+             * @constant
+             */
+            platform: "instagram";
+            /** Post Id */
+            post_id: string;
+            /** Processed At */
+            processed_at: string | null;
+            /**
+             * Source
+             * @constant
+             */
+            source: "synthetic";
+        };
+        /** ConversationJobOut */
+        ConversationJobOut: {
+            /** Attempt */
+            attempt: number;
+            /** Error */
+            error: {
+                [key: string]: unknown;
+            } | null;
+            /** Finished At */
+            finished_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "running" | "cancel_requested" | "retry_wait" | "succeeded" | "failed" | "cancelled" | "dead_letter";
+        };
+        /** ConversationTrace */
+        ConversationTrace: {
+            /** Audit Events */
+            audit_events: components["schemas"]["AuditEventOut"][];
+            /** Contacts */
+            contacts: components["schemas"]["ContactOut"][];
+            event: components["schemas"]["ConversationEventOut"];
+            /** Handoffs */
+            handoffs: components["schemas"]["HandoffOut"][];
+            job: components["schemas"]["ConversationJobOut"] | null;
+            /** Notice */
+            notice: string;
+            /** Policy */
+            policy: {
+                [key: string]: unknown;
+            } | null;
+            /** Reply Intents */
+            reply_intents: components["schemas"]["ReplyIntentOut"][];
+            /**
+             * Simulated
+             * @constant
+             */
+            simulated: true;
+            /** Steps */
+            steps: {
+                [key: string]: unknown;
+            }[];
+        };
         /** GoalCreate */
         GoalCreate: {
             /** Baseline Null Reason */
@@ -1106,6 +1406,41 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** HandoffOut */
+        HandoffOut: {
+            /**
+             * Contact Id
+             * Format: uuid
+             */
+            contact_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Job Id
+             * Format: uuid
+             */
+            job_id: string;
+            /** Reason */
+            reason: string;
+            /**
+             * Status
+             * @constant
+             */
+            status: "open";
+        };
         /** Health */
         Health: {
             /** Status */
@@ -1291,7 +1626,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "brand_snapshot" | "structured_summary" | "evidence_brief";
+            kind: "brand_snapshot" | "structured_summary" | "evidence_brief" | "conversation_flow";
             /** Max Attempts */
             max_attempts: number;
             /**
@@ -1374,7 +1709,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "brand_snapshot" | "structured_summary" | "evidence_brief";
+            kind: "brand_snapshot" | "structured_summary" | "evidence_brief" | "conversation_flow";
             /** Max Attempts */
             max_attempts: number;
             /**
@@ -1461,7 +1796,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "brand_snapshot" | "structured_summary" | "evidence_brief";
+            kind: "brand_snapshot" | "structured_summary" | "evidence_brief" | "conversation_flow";
             /** Max Attempts */
             max_attempts: number;
             /**
@@ -1623,6 +1958,58 @@ export interface components {
             /** New Password */
             new_password: string;
         };
+        /** ReplyIntentOut */
+        ReplyIntentOut: {
+            /** Body */
+            body: string;
+            /**
+             * Channel
+             * @constant
+             */
+            channel: "instagram_private_reply";
+            /** Contact Id */
+            contact_id: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            /** Flow Name */
+            flow_name: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Job Id
+             * Format: uuid
+             */
+            job_id: string;
+            /** Node Id */
+            node_id: string;
+            /** Policy */
+            policy: {
+                [key: string]: unknown;
+            };
+            /**
+             * Status
+             * @constant
+             */
+            status: "simulated";
+            /**
+             * Transport
+             * @constant
+             */
+            transport: "fake";
+            /** Transport Ref */
+            transport_ref: string;
+        };
         /** ReservationList */
         ReservationList: {
             /** Items */
@@ -1732,6 +2119,41 @@ export interface components {
             fake_retry_after_seconds: number;
             /** Requested Model */
             requested_model?: string | null;
+        };
+        /**
+         * SyntheticCommentCreate
+         * @description One invented Instagram comment. No field is read from Instagram.
+         */
+        SyntheticCommentCreate: {
+            /** Author Id */
+            author_id: string;
+            /** Author Username */
+            author_username: string;
+            /** Comment Id */
+            comment_id: string;
+            eligibility: components["schemas"]["SyntheticEligibility"];
+            /** External Event Id */
+            external_event_id: string;
+            /** Post Id */
+            post_id: string;
+            /** Text */
+            text: string;
+        };
+        /**
+         * SyntheticEligibility
+         * @description Facts the messaging policy gate reads. In this slice they are stated by
+         *     whoever builds the synthetic event; nothing measures them.
+         */
+        SyntheticEligibility: {
+            /** Comment Age Hours */
+            comment_age_hours: number;
+            /**
+             * Commenter Is Account
+             * @default false
+             */
+            commenter_is_account: boolean;
+            /** Messaging Enabled */
+            messaging_enabled: boolean;
         };
         /** UsageEventList */
         UsageEventList: {
@@ -2398,6 +2820,76 @@ export interface operations {
             };
         };
     };
+    list_events_api_v1_orgs__org_id__brands__brand_id__conversation_events_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                brand_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationEventList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_synthetic_comment_api_v1_orgs__org_id__brands__brand_id__conversation_events_synthetic_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SyntheticCommentCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationEventSubmitted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_goals_api_v1_orgs__org_id__brands__brand_id__goals_get: {
         parameters: {
             query?: {
@@ -2781,6 +3273,38 @@ export interface operations {
             };
         };
     };
+    get_trace_api_v1_orgs__org_id__conversation_events__event_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationTrace"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_invitations_api_v1_orgs__org_id__invitations_get: {
         parameters: {
             query?: never;
@@ -2883,7 +3407,7 @@ export interface operations {
         parameters: {
             query?: {
                 brand_id?: string | null;
-                kind?: ("brand_snapshot" | "structured_summary" | "evidence_brief") | null;
+                kind?: ("brand_snapshot" | "structured_summary" | "evidence_brief" | "conversation_flow") | null;
                 limit?: number;
             };
             header?: never;

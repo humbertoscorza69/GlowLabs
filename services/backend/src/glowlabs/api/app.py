@@ -16,6 +16,7 @@ from glowlabs.api import (
     routes_auth,
     routes_brands,
     routes_budgets,
+    routes_conversations,
     routes_goals,
     routes_jobs,
     routes_members,
@@ -58,6 +59,7 @@ def create_app(settings: Settings | None = None, engine: Engine | None = None) -
     app.include_router(routes_goals.router)
     app.include_router(routes_goals.rules_router)
     app.include_router(routes_jobs.router)
+    app.include_router(routes_conversations.router)
     app.include_router(routes_budgets.router)
     app.include_router(routes_assets.router)
     app.include_router(routes_members.router)

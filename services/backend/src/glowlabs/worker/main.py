@@ -27,7 +27,8 @@ from sqlalchemy.exc import SQLAlchemyError
 from glowlabs.config import Settings, get_settings
 from glowlabs.db.engine import make_engine, tenant_tx
 from glowlabs.budgets import service as budgets
-from glowlabs.domain import brief, summary
+from glowlabs.conversations import effects as conversation_effects
+from glowlabs.domain import brief, conversation, summary
 from glowlabs.domain.snapshot import SCHEMA_VERSION
 from glowlabs.jobs import queue
 from glowlabs.jobs.queue import Claim, StaleLeaseError, Usage
@@ -204,6 +205,8 @@ class Worker:
             # The handler has no configuration of its own: everything it may
             # use travels in this document, and all of it belongs to this tenant.
             task.update(attempt=claim.attempt, provider=provider, input=job_input)
+        elif kind == conversation.KIND:
+            task.update(input=job_input)
 
         stop: dict[str, str | None] = {"reason": None}
         heartbeat_done = threading.Event()
@@ -310,6 +313,14 @@ class Worker:
                         queue.complete(
                             conn, claim, outcome.result, usage, queue.SCHEMA_VERSIONS[kind]
                         )
+                        if kind == conversation.KIND:
+                            # Same transaction as the result: the lead, the
+                            # reply intent and the handoff exist exactly when
+                            # the job succeeded.
+                            conversation_effects.apply(
+                                conn, org_id=claim.organization_id, job_id=claim.job_id,
+                                result=outcome.result,
+                            )
                     return
                 except StaleLeaseError:
                     # Either ownership is gone, or cancellation arrived just
@@ -322,6 +333,10 @@ class Worker:
                             {**process_info, "reason": "cancel_requested_before_commit"},
                         )
                     return
+                except LookupError:
+                    # The result names records this job does not own. The
+                    # transaction rolled back: nothing of it was stored.
+                    problem = "invalid_result"
             outcome.error = {"code": problem, "retryable": False}
 
         error = outcome.error or {"code": "handler_crashed", "retryable": True}
@@ -357,6 +372,8 @@ class Worker:
             return "invalid_result" if summary.output_problem(result) else None
         if kind == brief.KIND:
             return brief.result_problem(result)
+        if kind == conversation.KIND:
+            return conversation.result_problem(result)
         if result.get("schema_version") != SCHEMA_VERSION:
             return "unexpected_schema_version"
         for key in ("brand", "validation", "completeness", "profile_hash"):

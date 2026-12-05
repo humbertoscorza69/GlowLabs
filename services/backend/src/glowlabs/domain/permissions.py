@@ -15,6 +15,10 @@ PERMISSIONS: dict[str, frozenset[str]] = {
     "job:read": frozenset(ROLES),
     "job:submit": frozenset({"owner", "admin", "editor"}),
     "job:cancel": frozenset({"owner", "admin", "editor"}),
+    # Inbound events, leads, reply intents and handoffs. Simulating an event
+    # creates records, so it needs a writing role.
+    "conversation:read": frozenset({"owner", "admin", "editor", "reviewer"}),
+    "conversation:simulate": frozenset({"owner", "admin", "editor"}),
     "audit:read": frozenset({"owner", "admin"}),
     "usage:read": frozenset({"owner", "admin"}),
     "budget:read": frozenset({"owner", "admin"}),

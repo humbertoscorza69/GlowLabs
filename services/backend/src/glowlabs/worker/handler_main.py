@@ -38,6 +38,10 @@ def main() -> int:
         from glowlabs.worker import brief_handler
 
         return brief_handler.run(task, emit)
+    if kind == "conversation_flow":
+        from glowlabs.worker import conversation_handler
+
+        return conversation_handler.run(task, emit)
     if kind != "brand_snapshot":
         emit({"type": "error", "code": "unknown_job_kind", "retryable": False})
         return 2
