@@ -12,6 +12,10 @@ which numbers the account and the API expose and which they do not, and can
 be disconnected. It publishes nothing, replies to nothing, sends no message
 and touches no ads. No code for any of those exists in this slice.
 
+Added on 2026-12-15, same status (stand-in only, awaiting review): the
+**client connection link** and the **history import**. They are described in
+their own sections below, with the requirements for a live pilot.
+
 ## Which Meta login
 
 The owner checked the live Meta app on 2026-12-14: the Instagram API setup in
@@ -177,14 +181,15 @@ hands it to the sync handler on standard input.
 authorized, each post's insights. Every number is a value Meta returned or
 `null` with a reason: `not_returned_by_api`, `permission_not_granted`,
 `not_supported_for_media_type`, `request_failed`. Nothing is estimated and a
-missing number is never shown as zero. The stored media is the last sync,
-not a history. Media files and thumbnails are not downloaded or stored.
+missing number is never shown as zero. Stored media is updated in place,
+one row per media id. Media files and thumbnails are not downloaded or stored.
 
 **Access removed or expired.** When Meta answers that the token is no longer
 valid, the job fails once without retrying, the stored token is deleted and
 the brand shows "authorize again".
 
-**Disconnect.** Deletes the stored token, the profile and the synced media.
+**Disconnect.** Deletes the stored token, the profile, the stored media and
+the imports, cancels a running import and revokes the brand's pending links.
 It does not call Meta: no revocation call is documented for this kind of
 token. To end GlowLabs' access at Meta, the business removes the app in its
 Meta Business settings → connected apps. The page says so.
@@ -194,23 +199,177 @@ for their own disposable stacks): the authorization page is GlowLabs' own and
 says "This is not Meta"; data is invented; rows are marked `source = mock`.
 A connection made in one mode is never read through the other.
 
+## Client connection link (2026-12-15)
+
+An agency member with `instagram:connect` presses **Generate client
+connection link** on the brand page. The client opens the link in their own
+browser, with no GlowLabs account, and authorizes the brand's account.
+
+| Part | File |
+| --- | --- |
+| Routes: create, list, revoke, inspect, start, result; client path of the callback | `glowlabs/api/routes_instagram_link.py` |
+| Storing a grant as the connection (shared by both paths) | `glowlabs/instagram/grants.py` |
+| Pages `/connect` and `/connect/result` | `apps/web/src/app/connect/` |
+| Schema | migration `0016`: `instagram_invitations`, `instagram_invitation_states`, three lookup functions |
+
+Rules:
+
+- The link is `https://<host>/connect#<secret>`. The secret is random, shown
+  once, stored only as SHA-256, and sits in the address fragment, so it
+  reaches no server log, proxy log or `Referer`. The page removes it from the
+  address bar after reading it. For "Try again" the page keeps a copy in the
+  tab's session storage until the link can no longer be used.
+- A link is bound to one organization and one brand. It expires (24 hours,
+  72 hours or 7 days; 30 days is the database's upper bound), can be revoked,
+  and is used up by the first authorization that completes. A brand has at
+  most five pending links.
+- A denial or a failure leaves the link usable until it expires or is
+  revoked. Both sides see what happened.
+- Every "Continue to Instagram" creates a **new** state: random, stored as a
+  digest, valid ten minutes, single-use, bound to the link and to the browser
+  that started it. The browser is recognized by an `HttpOnly`, `SameSite=Lax`
+  cookie limited to `/api/v1/meta`; only its digest is stored.
+- The callback address is the same one as for members. The state decides the
+  path. On the client path no member session is needed or used, even when the
+  browser has one. The order is: consume the state; check the browser; check
+  the state's age; lock the link and check it is still pending; then code,
+  token, permissions and accounts as on the member path.
+- A callback with a used state, or from another browser, changes nothing.
+- One account: connected. Several: the agency chooses on the brand page.
+- When the newly authorized account is the one already stored, what was read
+  before is kept. Any other case deletes it. Two accounts' data never mix.
+- Before the tenant is known, a link or a state is found only through a
+  database function that takes its digest and returns identifiers.
+- Audit events of the client path have no user; their actor is `client-link`
+  and they name the link. No secret, state, code or token is written.
+
+Who holds the link can authorize an account for that brand, and that replaces
+the brand's current connection. That is what the link is for; expiry, single
+use and revocation bound it. The public endpoints have no request-rate limit
+yet. This must be added before the address is reachable from the internet.
+
+## History import (2026-12-15)
+
+**Quick sync (latest 25)** is unchanged. **Import history** is a background
+job, kind `instagram_history`, contract `instagram_history.v1`.
+
+| Part | File |
+| --- | --- |
+| Paging loop, page and result checks, coverage gaps | `glowlabs/domain/instagram_history.py` |
+| Storing pages, checkpoint, status changes | `glowlabs/instagram/history_store.py`, `glowlabs/worker/history_worker.py` |
+| Routes: start or resume, status and coverage, cancel | `glowlabs/api/routes_instagram_history.py` |
+| Schema | migration `0016`: `instagram_imports` |
+
+- The handler reads `GET /{ig-user}/media` page by page and sends each page
+  to the worker as it arrives. The worker stores it in one transaction that
+  first proves it still owns the job: media, counters and checkpoint
+  together. A stopped attempt loses at most the page in flight.
+- A media id is stored once per connection. Reading it again updates it. The
+  quick sync now updates too and no longer deletes what was stored.
+- **Checkpoint.** Meta's documentation says cursors must not be stored,
+  because adding or deleting media invalidates them, and it documents
+  `since` and `until` on this call. So one attempt follows the cursor, and
+  every later attempt or resumed run starts at `until` = the oldest stored
+  date plus one second. The overlap is absorbed by the rule above.
+- **Limits.** One run reads at most `GLOWLABS_INSTAGRAM_IMPORT_MAX_ITEMS`
+  media (default 2000), or the number the operator typed, then pauses.
+  **Resume** continues. Page size `GLOWLABS_INSTAGRAM_IMPORT_PAGE_SIZE`
+  (default 25). One attempt may run
+  `GLOWLABS_INSTAGRAM_HISTORY_ATTEMPT_TIMEOUT_SECONDS` (default 1800).
+- **Rate limit.** The attempt fails as retryable, the import shows
+  "waiting", and the next attempt continues from the checkpoint.
+- **Cancel.** Stops the job. What was stored stays. The import can be resumed.
+- **Access removed.** The import fails, the token is deleted, the brand asks
+  to authorize again, and the stored pages stay.
+- **What the page shows.** Status, percent of the provider's own media count,
+  pages, media stored, new, updated and skipped, the oldest date reached, and:
+
+| Gap | Meaning |
+| --- | --- |
+| `not_exhausted` | The import has not reached the oldest media. |
+| `provider_count_mismatch` | Finished, and fewer media stored than the account's own count. |
+| `provider_limit_10k` | Meta returns at most the 10,000 most recent media. |
+| `insights_older_than_retention` | Media older than two years; Meta keeps media insights up to two years. |
+| `insights_permission_not_granted` | Insights were not authorized. |
+| `items_skipped` | Media without an id or a date. |
+| `never_imported` | Only the quick sync has run. |
+
+  Unavailable metrics are listed by metric and reason with a count.
+
+Facts from Meta's pages read on 2026-12-15 (paraphrased):
+
+| Topic | What the page says | Page |
+| --- | --- | --- |
+| Media list | Time-based paging with `since` and `until`; at most the 10K most recent media; stories are not included | `D/docs/instagram-platform/instagram-graph-api/reference/ig-user/media` |
+| Cursors | Do not store them; additions and deletions invalidate them | `D/docs/graph-api/results` |
+| Media insights | Organic only; up to 48 hours late; kept up to 2 years; none for media inside an album; no data comes back as an empty set, not as 0 | `D/docs/instagram-platform/reference/instagram-media/insights` |
+| Rate limit | 4800 calls per 24 hours times the account's impressions; header `X-Business-Use-Case-Usage` with `estimated_time_to_regain_access`; codes 4, 17, 32, 613, 80001, 80002 | `D/docs/graph-api/overview/rate-limiting` |
+| Token not valid | Codes 190 and 102 | `D/docs/graph-api/guides/error-handling` |
+| Permission dependencies | `instagram_basic` depends on `pages_show_list` and `pages_read_user_content`; `instagram_manage_insights` also on `pages_read_engagement` | `D/docs/permissions` |
+
+Not found on an official page: the default and maximum `limit` of the media
+list; whether it supports cursors at all (only the generic page describes
+them); whether `until` includes its own second; archived media and media
+from before the account became professional; an error code for insights of
+such media. The first live import must record each.
+
+## Requirements for a live pilot with a client link
+
+Nothing here was done. Items A to E of "Setup that remains" all still apply.
+
+1. **Callback.** One address, for members and clients alike:
+   `https://<host>/api/v1/meta/oauth/callback`. Proposed host
+   `app.glowlabsia.es`. It must be in the configuration's redirect list and
+   equal `GLOWLABS_META_REDIRECT_URI` character for character. Meta checks
+   the address against the saved list, exactly in strict mode.
+2. **The client must reach GlowLabs.** With a link, the browser that returns
+   from Meta is the client's. So `https://<host>/connect`,
+   `/connect/result` and `/api/v1/meta/*` must be reachable from the
+   client's network over HTTPS with a valid certificate. The first live read
+   by the owner could run on the server itself; a client link cannot. This is
+   public exposure and needs its own decision and authorization.
+3. **Settings.** `GLOWLABS_PUBLIC_BASE_URL=https://<host>`, the same origin
+   in `GLOWLABS_ALLOWED_ORIGINS`, `GLOWLABS_COOKIE_SECURE=true`, and the
+   `GLOWLABS_META_*` values of item C.
+4. **Configuration permissions.** `instagram_basic` and
+   `instagram_manage_insights`. Meta's permission page lists
+   `pages_show_list`, `pages_read_user_content` and `pages_read_engagement`
+   as their dependencies, so expect the configuration to include them. No
+   publishing, comment, messaging or ads permission.
+5. **Who can authorize.** In development mode, and with standard access, only
+   people with a role on the Meta app. A client outside the app's roles
+   needs the app in live mode and advanced access for both permissions, which
+   means app review and accepted business verification. Until then the pilot
+   client must be added to the app (Instagram Tester) and accept.
+6. **Database.** Application databases are at `0008`; this needs `0016`.
+7. **Before the address is public.** A request-rate limit on
+   `/api/v1/meta/client-link/*`; the data-deletion and deauthorization
+   callbacks; the privacy policy text.
+8. **First live import.** A small limit first (for example 50), then compare
+   five posts with the Instagram app, then the rest. Record the points listed
+   as not found above.
+
 ## Demo path
 
-`scripts\demo.ps1 -KeepRunning` runs `scripts\demo_instagram.py`: denied
+`scripts\demo.ps1 -KeepRunning` runs `scripts\demo_instagram.py` (denied
 consent, authorization, a reused state, sync with unavailable metrics,
-disconnect, removed access. By hand: **Brands → Café Lumen → Instagram
-(read-only) → Connect Instagram**, choose an answer on the stand-in page,
-then **Read profile and recent posts**.
+disconnect, removed access) and `scripts\demo_instagram_link.py` (a link
+used from a second browser with no session, denial, authorization, replay,
+another browser, revocation, another organization, a history import paused
+by a limit and resumed to the end). By hand: see
+[sessions/2026-12-15-01.md](sessions/2026-12-15-01.md).
 
 ## Limits
 
-Posts only, no stories; 25 most recent; no account-level insights; no
-history of earlier syncs; no scheduled sync; no webhook; no deauthorization
-or data-deletion callback (needed before accounts outside the app's roles);
-no token refresh for a 60-day configuration (the brand is asked to authorize
-again). The callback address carries the code and the state, as OAuth
-requires; both are single-use. Rate limits are handled by failing the job as
-retryable; usage headers are not read yet.
+Posts only, no stories; no account-level insights; no scheduled sync or
+import; no webhook; no deauthorization or data-deletion callback (needed
+before accounts outside the app's roles); no token refresh for a 60-day
+configuration (the brand is asked to authorize again). The callback address
+carries the code and the state, as OAuth requires; both are single-use.
+Rate-limit headers are not read yet, so a live rate limit gets the worker's
+own backoff, not Meta's stated wait. An import makes one insights call per
+media and has no call budget of its own. Media deleted at Instagram stays
+stored. Media files and thumbnails are not downloaded.
 
-Schema head is `0015`. Downgrade to `0014` is refused while any connection,
-state or sync job exists.
+Schema head is `0016`. Downgrade to `0015` is refused while any link, link
+state, import, history job or connection made through a link exists.

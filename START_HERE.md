@@ -1,5 +1,41 @@
 # Inicio de sesión Codex
 
+## Current state — 2026-12-15, session 01 (Claude Code)
+
+Read [docs/sessions/2026-12-15-01.md](docs/sessions/2026-12-15-01.md); it
+starts with a two-browser demo path.
+
+- **New, awaiting independent review (not accepted), stand-in for Meta
+  only, never run against Meta:**
+  - **Client connection link.** An agency member generates an expiring,
+    revocable, single-use link for a brand; the client authorizes from their
+    own browser without a GlowLabs account.
+  - **History import.** A background job that walks the account's media page
+    by page with a checkpoint, a per-run limit, cancel and resume. The quick
+    sync of the latest 25 is kept.
+  - [docs/instagram.md](docs/instagram.md), ADR-030.
+- **New, local and synthetic:** a Reel analysis demo, `scripts\demo_reels.ps1`.
+  Rule-based, no language model, no real footage.
+- **Prepared, not started:** competitor benchmarking with Apify and Meta Ads
+  reporting: [docs/proposals/work-packages-2026-12-15.md](docs/proposals/work-packages-2026-12-15.md).
+- **Blocked on the owner for a live pilot:** everything listed on
+  2026-12-14, plus: a client link needs GlowLabs reachable over HTTPS from
+  the client's network, and a client outside the Meta app's roles needs live
+  mode and advanced access. docs/instagram.md, "Requirements for a live
+  pilot with a client link".
+- Schema head is **`0016`** (`instagram_invitations`,
+  `instagram_invitation_states`, `instagram_imports`, job kind
+  `instagram_history`). Application databases are still at `0008`; not
+  touched.
+- New settings `GLOWLABS_INSTAGRAM_IMPORT_*` and
+  `GLOWLABS_INSTAGRAM_HISTORY_ATTEMPT_TIMEOUT_SECONDS` in `.env.example`;
+  `.env` not touched. No new dependency.
+- Checks: backend 866 passed; web 66 unit tests; 120 browser tests; whole
+  demo passed; Reel demo passed, 16 tests. NOT RUN: anything against Meta,
+  Apify or any provider, Safari, clean machine, second machine, reboot,
+  Docker Compose.
+- VS-01 remains open. Nothing was sent, published, paid for or exposed.
+
 ## Current state — 2026-12-14, session 01 (Claude Code)
 
 Read [docs/sessions/2026-12-14-01.md](docs/sessions/2026-12-14-01.md); it

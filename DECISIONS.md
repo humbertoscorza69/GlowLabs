@@ -559,3 +559,55 @@ remaining setup: [docs/instagram.md](docs/instagram.md).
 
 Reversible: additive migration `0015` with a guarded downgrade; with the
 mode unset the feature refuses to connect and nothing else depends on it.
+
+### ADR-030 — PROPOSED: a client authorizes Instagram from a single-use link without a GlowLabs account; history is imported page by page with a time checkpoint
+
+Date: 2026-12-15. Status: PROPOSED, implemented against a stand-in for Meta,
+awaiting independent review. Never run against Meta.
+
+Context: the agency operates the dashboard, but the Instagram account belongs
+to the client, who has no GlowLabs account and should not need one. The quick
+sync reads 25 posts; analysis needs the account's history.
+
+Decision, client link:
+
+1. A member with `instagram:connect` creates an invitation bound to one
+   organization and one brand. Its secret is random, returned once, stored
+   only as SHA-256, and carried in the address fragment.
+2. It expires, can be revoked, and is used up by the first authorization that
+   completes. A denial or a failure leaves it usable.
+3. Each authorization started from it gets a fresh state: single-use, ten
+   minutes, bound to the invitation and to the browser that started it
+   (digest of an `HttpOnly` cookie). No member session is involved.
+4. The callback address is shared with the member flow. The state decides the
+   path. Lookups before the tenant is known go through three database
+   functions that take a digest and return identifiers.
+5. Possession of the link is the authority to connect an account to that
+   brand. This is accepted, and bounded by expiry, single use and revocation.
+
+Decision, history import:
+
+6. A new job kind `instagram_history`. The handler streams pages; the worker
+   stores each page, its counters and the checkpoint in one transaction
+   guarded by the job's lease. One row per media id and connection.
+7. The checkpoint is a date, not a cursor: Meta's documentation says cursors
+   must not be stored. A new attempt or a resumed run starts at `until` =
+   oldest stored date plus one second, and the overlap is deduplicated.
+8. A run has an item limit and pauses when it reaches it. Rate limit, cancel,
+   interruption and exhausted attempts all leave a resumable import. A token
+   Meta rejects ends it and asks for a new authorization.
+9. The quick sync updates media in place and no longer deletes stored media.
+10. Coverage is stated, not implied: provider count against stored count, the
+    oldest date reached, and every unavailable metric with its reason.
+
+Alternatives rejected: giving the client a GlowLabs account (more to manage,
+and a password for one click); a link that carries the state directly (no
+fresh state per attempt, no browser binding); storing the provider's cursor
+(documented as unreliable); one job per page (progress and cancellation
+spread over many jobs).
+
+Consequences: two public endpoints and two public pages exist and need a
+request-rate limit before any exposure. A client link needs GlowLabs to be
+reachable over HTTPS from the client's network, which is a separate decision.
+
+Reversible: additive migration `0016` with a guarded downgrade.

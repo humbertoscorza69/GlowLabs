@@ -1,5 +1,32 @@
 # Backlog ejecutable
 
+## Client connection link, history import, Reel analysis demo — 2026-12-15, session 01 (Claude Code): REVIEW, awaiting independent review
+
+Evidence and demo path: [docs/sessions/2026-12-15-01.md](docs/sessions/2026-12-15-01.md).
+Description and live-pilot requirements: [docs/instagram.md](docs/instagram.md). ADR-030.
+Next packages: [docs/proposals/work-packages-2026-12-15.md](docs/proposals/work-packages-2026-12-15.md).
+Nothing is accepted. Never run against Meta or Apify. VS-01 remains open; its items are unchanged.
+
+| ID | Status | Done in this session | Pending |
+| --- | --- | --- | --- |
+| IG-05 client connection link | REVIEW (mock only) | "Generate client connection link" (EN, ES). Link expires, can be revoked, is single-use, bound to organization and brand; secret in the address fragment, stored as a digest. Fresh single-use state per authorization, bound to the link and the browser. Client pages `/connect`, `/connect/result` without login. Tested with two browser contexts: success, denial, expired link and state, replay, other browser, revoked, cross-tenant, role. Migration `0016` | Independent review. Request-rate limit on the public endpoints before any exposure. Live test (IG-03, IG-04) |
+| IG-06 history import | REVIEW (mock only) | "Import history": job kind `instagram_history`, pages stored as they arrive with a checkpoint, one row per media id, per-run item limit, rate limit, cancel, resume, revoked access. Page shows progress, oldest date, counts, coverage gaps, unavailable metrics with reasons. Proven on 137 media (more than 25), paused at 50 and resumed, interrupted and resumed. Quick sync kept; it now updates in place | Independent review. Rate-limit headers not read. No call budget. Behaviour of `until`, `limit` and old media at Meta unverified |
+| RA-01 Reel analysis demo | REVIEW (local, synthetic) | `scripts\demo_reels.ps1`: six synthetic Reels generated locally; evidence from the files only (scenes, frames, on-screen text by Windows OCR, transcript by the Windows es-ES recognizer, all with timestamps); rule-based observations on hook, structure, script and CTA; comparison on a stated metric and window; one idea, recording brief and CTA, each tied to evidence | Independent review. No real footage, no language model. The supplied editing skills and Vedit were not used (licence not cleared). Partner's editing skill review still first for any editing engine |
+| WP-4 competitor benchmarking (Apify) | PREPARED, not started | Actors, input and output fields, prices, spend cap parameters, terms and retention verified on Apify's pages; limits proposed (about $0.41 expected, cap $0.75 per run) | Owner decision on Instagram's terms and personal data (ADR); Apify account and token entered by the owner; one capped live run to confirm fields |
+| WP-5 Meta Ads reporting (read-only) | PREPARED, not started | `ads_read` only, in a second login configuration; endpoints, fields, attribution windows, rate limits, paid/organic link and known gaps verified on Meta's pages; two official pages disagree on attribution windows | Second configuration shown possible in the dashboard; advanced access and business verification; one live read to settle account listing and windows |
+| IG-03 first live read | BLOCKED, owner | A client link additionally needs GlowLabs reachable over HTTPS from the client's network (docs/instagram.md, "Requirements for a live pilot") | As before, plus: application database needs `0016`; client outside the app's roles needs live mode and advanced access |
+| F1-02 | REVIEW | Schema head is now `0016` | Owner authorization; application databases are at `0008` |
+| F1-07 | BLOCKED (partial) | Nothing new | Real Safari, clean machine, second machine, reboot: NOT RUN |
+
+Checks: backend **866 passed**; web typecheck clean, **66** unit tests;
+contract regenerated; **120** browser tests (Edge and Chrome) on the isolated
+stack with the Meta stand-in; migration `0016` from `0015`, from an empty
+database, and its downgrade policy; whole demo passed, including eight steps
+of the link and import; Reel demo passed, **16** tests.
+NOT RUN: anything against Meta, Apify or any provider; Docker Compose;
+Safari; clean machine; second machine; reboot; application database upgrade;
+linter (`ruff` not installed).
+
 ## Read-only Instagram connection (Unified Login, mocked Meta) — 2026-12-14, session 01 (Claude Code): REVIEW, awaiting independent review
 
 Evidence and demo path: [docs/sessions/2026-12-14-01.md](docs/sessions/2026-12-14-01.md).
