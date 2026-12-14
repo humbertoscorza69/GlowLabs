@@ -315,8 +315,12 @@ def test_a_sync_stores_profile_and_media_and_leaks_nothing(malice, ids, meta_set
     assert len(audit(owner_engine, "instagram.synced")) == 1
     assert "mock-token" not in "".join(a["data"] for a in audit(owner_engine))
 
-    synced(malice, ids, meta_settings, worker_engine)  # a second sync replaces, it does not add
+    # A second sync upserts: the same media is refreshed, not added again
+    # (before 0016 it deleted and re-inserted; history must survive a sync).
+    first_ids = {r["id"] for r in rows(owner_engine, "SELECT id FROM instagram_media")}
+    synced(malice, ids, meta_settings, worker_engine)
     assert count(owner_engine, "instagram_media") == 3
+    assert {r["id"] for r in rows(owner_engine, "SELECT id FROM instagram_media")} == first_ids
 
 
 def test_without_the_insights_permission_every_insight_says_why(malice, ids, meta_settings, worker_engine):

@@ -161,11 +161,14 @@ def run_handler(
     stop_reason: Callable[[], str | None],
     on_progress: Callable[[int, str | None], None],
     poll_interval: float = 0.05,
+    on_message: Callable[[dict[str, Any]], None] | None = None,
 ) -> RunOutcome:
     """Run the handler to completion or until told to stop.
 
     ``stop_reason`` is polled; a non-None value (``cancel``, ``lost`` or
     ``shutdown``) kills the process tree and becomes the outcome kind.
+    ``on_message`` receives every ``{"type": "page"}`` line, in order, on the
+    calling thread; without it such lines are ignored.
     """
     started = time.monotonic()
     job = _new_job_object()
@@ -225,6 +228,9 @@ def run_handler(
             kind = message.get("type")
             if kind == "progress":
                 on_progress(int(message.get("percent", 0)), message.get("stage"))
+            elif kind == "page":
+                if on_message is not None:
+                    on_message(message)
             elif kind == "result" and isinstance(message.get("result"), dict):
                 outcome.kind, outcome.result = "result", message["result"]
             elif kind == "error":

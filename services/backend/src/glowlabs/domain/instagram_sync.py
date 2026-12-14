@@ -51,6 +51,67 @@ def _text(value: Any, limit: int) -> str | None:
     return value[:limit] if isinstance(value, str) and value else None
 
 
+def normalize_media(meta: MetaApi, token: str, raw: dict[str, Any], *,
+                    insights_granted: bool) -> dict[str, Any] | None:
+    """One media item as the ``instagram_sync.v1`` contract stores it, its
+    insights included; ``None`` when it has no id. Shared by the quick sync
+    and the historical import. Raises ``MetaError`` only when the token is no
+    longer usable; any other failed insights call marks the metrics."""
+    media_id = _text(str(raw.get("id") or ""), 200)
+    if media_id is None:
+        return None
+    item: dict[str, Any] = {"ig_media_id": media_id, "metrics": {}, "unavailable": {}}
+    for name in MEDIA_TEXT:
+        item[name] = _text(raw.get(name), 2200)
+    for name in MEDIA_COUNTS:
+        item["metrics"][name] = _count(raw.get(name))
+        if item["metrics"][name] is None:
+            item["unavailable"][name] = "not_returned_by_api"
+
+    wanted = INSIGHT_METRICS.get(item["media_product_type"] or "")
+    values: dict[str, Any] = {}
+    if wanted is None:
+        reason = "not_supported_for_media_type"
+    elif not insights_granted:
+        reason = "permission_not_granted"
+    else:
+        reason = "not_returned_by_api"
+        try:
+            values = meta.media_insights(token, media_id, wanted)
+        except MetaError as exc:
+            if exc.code == "meta_token_invalid":
+                raise
+            reason = "permission_not_granted" if exc.code == "meta_permission_missing" else "request_failed"
+    for name in wanted or ALL_INSIGHTS:
+        item["metrics"][name] = _number(values.get(name))
+        if item["metrics"][name] is None:
+            item["unavailable"][name] = reason
+    return item
+
+
+def item_problem(item: Any) -> str | None:
+    """Check of one stored media item: every metric has a value or a reason,
+    never both, never neither."""
+    if not isinstance(item, dict) or not isinstance(item.get("ig_media_id"), str):
+        return "invalid_result"
+    if not 1 <= len(item["ig_media_id"]) <= 200:
+        return "invalid_result"
+    metrics, unavailable = item.get("metrics"), item.get("unavailable")
+    if not isinstance(metrics, dict) or not isinstance(unavailable, dict):
+        return "invalid_result"
+    for name, value in metrics.items():
+        if (value is None) != (name in unavailable):
+            return "invalid_result"
+        if value is not None and _number(value) is None:
+            return "invalid_result"
+    if any(reason not in UNAVAILABLE_REASONS for reason in unavailable.values()):
+        return "invalid_result"
+    for name in MEDIA_TEXT:
+        if item.get(name) is not None and not isinstance(item[name], str):
+            return "invalid_result"
+    return None
+
+
 def run_sync(*, meta: MetaApi, token: str, ig_user_id: str, scopes: list[str],
              limit: int = MEDIA_LIMIT) -> dict[str, Any]:
     """Raises ``MetaError`` when the profile or the media list cannot be read.
@@ -70,36 +131,9 @@ def run_sync(*, meta: MetaApi, token: str, ig_user_id: str, scopes: list[str],
     insights_granted = PERMISSION_INSIGHTS in scopes
     media: list[dict[str, Any]] = []
     for raw in meta.list_media(token, ig_user_id, limit)[:limit]:
-        media_id = _text(str(raw.get("id") or ""), 200)
-        if media_id is None:
-            continue
-        item: dict[str, Any] = {"ig_media_id": media_id, "metrics": {}, "unavailable": {}}
-        for name in MEDIA_TEXT:
-            item[name] = _text(raw.get(name), 2200)
-        for name in MEDIA_COUNTS:
-            item["metrics"][name] = _count(raw.get(name))
-            if item["metrics"][name] is None:
-                item["unavailable"][name] = "not_returned_by_api"
-
-        wanted = INSIGHT_METRICS.get(item["media_product_type"] or "")
-        values: dict[str, Any] = {}
-        if wanted is None:
-            reason = "not_supported_for_media_type"
-        elif not insights_granted:
-            reason = "permission_not_granted"
-        else:
-            reason = "not_returned_by_api"
-            try:
-                values = meta.media_insights(token, media_id, wanted)
-            except MetaError as exc:
-                if exc.code == "meta_token_invalid":
-                    raise
-                reason = "permission_not_granted" if exc.code == "meta_permission_missing" else "request_failed"
-        for name in wanted or ALL_INSIGHTS:
-            item["metrics"][name] = _number(values.get(name))
-            if item["metrics"][name] is None:
-                item["unavailable"][name] = reason
-        media.append(item)
+        item = normalize_media(meta, token, raw, insights_granted=insights_granted)
+        if item is not None:
+            media.append(item)
 
     return {
         "schema_version": SCHEMA_VERSION,
@@ -133,20 +167,9 @@ def result_problem(result: Any, *, ig_user_id: str | None = None) -> str | None:
             return "invalid_result"
     seen: set[str] = set()
     for item in media:
-        if not isinstance(item, dict) or not isinstance(item.get("ig_media_id"), str):
+        if item_problem(item):
             return "invalid_result"
         if item["ig_media_id"] in seen:
             return "invalid_result"
         seen.add(item["ig_media_id"])
-        metrics, unavailable = item.get("metrics"), item.get("unavailable")
-        if not isinstance(metrics, dict) or not isinstance(unavailable, dict):
-            return "invalid_result"
-        for name, value in metrics.items():
-            # Every metric has a value or a reason, never both, never neither.
-            if (value is None) != (name in unavailable):
-                return "invalid_result"
-            if value is not None and _number(value) is None:
-                return "invalid_result"
-        if any(reason not in UNAVAILABLE_REASONS for reason in unavailable.values()):
-            return "invalid_result"
     return None

@@ -81,6 +81,9 @@ try {
     Write-Host ''
     Write-Host '== Read-only Instagram connection: mock authorization, sync, revoked access =='
     Invoke-Native $VenvPython @((Join-Path $PSScriptRoot 'demo_instagram.py'))
+    Write-Host ''
+    Write-Host '== Client connection link and history import: two browsers, mock authorization =='
+    Invoke-Native $VenvPython @((Join-Path $PSScriptRoot 'demo_instagram_link.py'))
     $passed = $true
 } finally {
     if ($started -and $KeepRunning -and $passed) {

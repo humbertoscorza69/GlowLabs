@@ -3,6 +3,7 @@
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { ApiError, type Me, type Membership, api, setCsrfToken } from "./api";
+import { isPublicPath } from "./client-link";
 
 interface SessionValue {
   me: Me | null;
@@ -48,9 +49,11 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  // Pages other than /login and /invite need a session.
+  // Pages other than /login, /invite and the public /connect pages need a session.
   useEffect(() => {
-    if (!loading && !me && pathname !== "/login" && pathname !== "/invite") router.replace("/login");
+    if (!loading && !me && pathname !== "/login" && pathname !== "/invite" && !isPublicPath(pathname)) {
+      router.replace("/login");
+    }
   }, [loading, me, pathname, router]);
 
   const membership = useMemo(() => {

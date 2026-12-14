@@ -19,6 +19,8 @@ from glowlabs.api import (
     routes_conversations,
     routes_goals,
     routes_instagram,
+    routes_instagram_history,
+    routes_instagram_link,
     routes_jobs,
     routes_members,
 )
@@ -63,6 +65,9 @@ def create_app(settings: Settings | None = None, engine: Engine | None = None) -
     app.include_router(routes_conversations.router)
     app.include_router(routes_instagram.router)
     app.include_router(routes_instagram.callback_router)
+    app.include_router(routes_instagram_link.router)
+    app.include_router(routes_instagram_link.public_router)
+    app.include_router(routes_instagram_history.router)
     app.include_router(routes_budgets.router)
     app.include_router(routes_assets.router)
     app.include_router(routes_members.router)

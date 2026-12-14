@@ -6,6 +6,7 @@ task as one JSON document on stdin and writes JSON lines to stdout:
 
     {"type": "progress", "percent": 33, "stage": "normalize"}
     {"type": "usage", "usage": {...}}                  (at most one; provider kinds)
+    {"type": "page", "page": {...}}                    (instagram_history, one per page)
     {"type": "result", "result": {...}}
     {"type": "error", "code": "...", "retryable": false, "retry_after_seconds": 2}
 
@@ -42,6 +43,10 @@ def main() -> int:
         from glowlabs.worker import instagram_handler
 
         return instagram_handler.run(task, emit)
+    if kind == "instagram_history":
+        from glowlabs.worker import instagram_handler
+
+        return instagram_handler.run_history_task(task, emit)
     if kind == "conversation_flow":
         from glowlabs.worker import conversation_handler
 

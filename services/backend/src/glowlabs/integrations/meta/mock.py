@@ -12,22 +12,45 @@ Scenarios, chosen by the code the mock consent page hands back:
 * ``mock-code-two``: two accounts assigned (the member must choose one);
 * ``mock-code-none``: consent given but no account assigned;
 * ``mock-code-revoked``: connects, then every read answers "token invalid";
+* ``mock-code-history``: one account with 137 media (its profile says 140);
+* ``mock-code-history-rate``: as ``history``, but the third page of the
+  first attempt answers "rate limited" (minimum wait 1 s);
+* ``mock-code-history-revoked``: as ``history``, but from the third page on
+  every call answers "token invalid";
+* ``mock-code-history-slow``: as ``history``, one second per page;
 * anything else: the exchange is rejected.
 """
 
 from __future__ import annotations
 
+import time
 import urllib.parse
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from glowlabs.integrations.meta.api import (
     PERMISSION_BASIC,
     PERMISSION_INSIGHTS,
+    MediaPage,
     MetaError,
     TokenGrant,
 )
 
-SCENARIOS = ("ok", "basic", "two", "none", "revoked")
+SCENARIOS = ("ok", "basic", "two", "none", "revoked",
+             "history", "history-rate", "history-revoked", "history-slow")
+# What the mock consent page offers, one line per scenario.
+LABELS = {
+    "ok": "Allow (one account, profile, media and insights)",
+    "basic": "Allow without insights",
+    "two": "Allow two accounts",
+    "none": "Allow, but no Instagram account is assigned",
+    "revoked": "Allow, then behave as if access was removed afterwards",
+    "history": "Allow an account with a long history (137 media)",
+    "history-rate": "Allow the long history, with one rate-limited page",
+    "history-revoked": "Allow the long history, then remove access during the import",
+    "history-slow": "Allow the long history, one second per page",
+}
+HISTORY_ACCOUNT = {"id": "17840000000000003", "username": "cafe.lumen.archive"}
 ACCOUNTS = {
     "ok": [{"id": "17840000000000001", "username": "cafe.lumen.demo"}],
     "basic": [{"id": "17840000000000001", "username": "cafe.lumen.demo"}],
@@ -35,6 +58,7 @@ ACCOUNTS = {
     "two": [{"id": "17840000000000001", "username": "cafe.lumen.demo"},
             {"id": "17840000000000002", "username": "cafe.lumen.eventos"}],
     "none": [],
+    **{name: [HISTORY_ACCOUNT] for name in SCENARIOS if name.startswith("history")},
 }
 PROFILE = {
     "name": "Café Lumen (invented account)", "biography": "Synthetic profile for the GlowLabs demo.",
@@ -60,6 +84,48 @@ INSIGHTS = {
     "18000000000000002": {"reach": 1900, "saved": 12, "shares": 3, "total_interactions": 116},
 }
 
+# The long-history account: 137 invented media, one every eight days from
+# 2026-12-10 back to 2023-12, REELS / FEED image / FEED carousel in turn.
+# Every tenth has no like count, and media older than the cutoff (two years
+# before the newest) return no insights, as Meta keeps them for two years.
+HISTORY_TOTAL = 137
+HISTORY_PROFILE = {**PROFILE, "name": "Café Lumen archive (invented account)", "media_count": 140}
+HISTORY_NEWEST = datetime(2026, 12, 10, 12, 0, tzinfo=UTC)
+HISTORY_INSIGHTS_CUTOFF = datetime(2024, 12, 10, tzinfo=UTC)
+_HISTORY_KINDS = (("VIDEO", "REELS"), ("IMAGE", "FEED"), ("CAROUSEL_ALBUM", "FEED"))
+
+
+def _history_item(n: int) -> dict[str, Any]:
+    media_type, product = _HISTORY_KINDS[n % 3]
+    item: dict[str, Any] = {
+        "id": f"1810000000{n + 1:07d}", "caption": f"Archive post {HISTORY_TOTAL - n} (synthetic)",
+        "media_type": media_type, "media_product_type": product,
+        "permalink": f"https://www.instagram.com/p/SYNTHH{n + 1:03d}/",
+        "timestamp": (HISTORY_NEWEST - timedelta(days=8 * n)).strftime("%Y-%m-%dT%H:%M:%S+0000"),
+        "comments_count": n % 7,
+    }
+    if n % 10 != 4:
+        item["like_count"] = 40 + (n * 13) % 300
+    return item
+
+
+def _history_insights(n: int) -> dict[str, Any]:
+    if HISTORY_NEWEST - timedelta(days=8 * n) < HISTORY_INSIGHTS_CUTOFF:
+        return {}
+    values = {"reach": 500 + 11 * n, "views": 800 + 17 * n, "saved": n % 23, "shares": n % 11,
+              "total_interactions": 60 + n}
+    if n % 3 == 0:
+        values["ig_reels_avg_watch_time"] = 3000 + 10 * n
+    return values
+
+
+HISTORY_MEDIA = [_history_item(n) for n in range(HISTORY_TOTAL)]
+HISTORY_INSIGHTS = {_history_item(n)["id"]: _history_insights(n) for n in range(HISTORY_TOTAL)}
+
+
+def _epoch(item: dict[str, Any]) -> int:
+    return int(datetime.strptime(item["timestamp"], "%Y-%m-%dT%H:%M:%S%z").timestamp())
+
 
 def _scenario(token: str) -> str:
     name = token.removeprefix("mock-token-")
@@ -71,8 +137,13 @@ def _scenario(token: str) -> str:
 class MockMeta:
     name = "mock"
 
-    def __init__(self, *, dialog_url: str, redirect_uri: str) -> None:
+    def __init__(self, *, dialog_url: str, redirect_uri: str, attempt: int = 1) -> None:
         self._dialog_url, self._redirect_uri = dialog_url, redirect_uri
+        # Which attempt of a job this instance serves, and how many media
+        # pages it answered: the history scenarios misbehave on a given page.
+        self._attempt = attempt
+        self._pages = 0
+        self._revoked = False
 
     def authorization_url(self, *, state: str) -> str:
         return self._dialog_url + "?" + urllib.parse.urlencode({"state": state})
@@ -90,7 +161,7 @@ class MockMeta:
 
     def _readable(self, token: str) -> str:
         name = _scenario(token)
-        if name == "revoked":
+        if name == "revoked" or self._revoked:
             raise MetaError("meta_token_invalid", meta_code=190, meta_subcode=467)
         return name
 
@@ -99,16 +170,51 @@ class MockMeta:
         account = next((a for a in ACCOUNTS[name] if a["id"] == ig_user_id), None)
         if account is None:
             raise MetaError("meta_permission_missing", meta_code=10)
-        return {**account, **PROFILE}
+        return {**account, **(HISTORY_PROFILE if name.startswith("history") else PROFILE)}
 
     def list_media(self, token: str, ig_user_id: str, limit: int) -> list[dict[str, Any]]:
+        name = _scenario(token)
         self.get_profile(token, ig_user_id)
-        return [dict(row) for row in MEDIA[:limit]]
+        source = HISTORY_MEDIA if name.startswith("history") else MEDIA
+        return [dict(row) for row in source[:limit]]
+
+    def list_media_page(self, token: str, ig_user_id: str, *, limit: int, after: str | None = None,
+                        until: int | None = None) -> MediaPage:
+        name = _scenario(token)
+        self.get_profile(token, ig_user_id)
+        self._pages += 1
+        if name == "history-revoked" and self._pages >= 3:
+            self._revoked = True
+            raise MetaError("meta_token_invalid", meta_code=190, meta_subcode=460)
+        if name == "history-rate" and self._attempt == 1 and self._pages == 3:
+            raise MetaError("meta_rate_limited", retryable=True, meta_code=4, retry_after_seconds=1)
+        if name == "history-slow":
+            time.sleep(1)
+        # The cursor names the filter it belongs to and the next position;
+        # it is opaque to the caller, as Meta's is.
+        if after:
+            try:
+                prefix, bound, offset = after.split(".")
+                if prefix != "mock-c":
+                    raise ValueError(after)
+                until, start = (int(bound) or None), int(offset)
+            except ValueError:
+                raise MetaError("meta_request_rejected", meta_code=100) from None
+        else:
+            start = 0
+        source = HISTORY_MEDIA if name.startswith("history") else MEDIA
+        rows = [row for row in source if until is None or _epoch(row) < until]
+        page = rows[start:start + max(1, limit)]
+        end = start + len(page)
+        cursor = f"mock-c.{until or 0}.{end}" if end < len(rows) else None
+        return MediaPage(items=[dict(row) for row in page], next_cursor=cursor)
 
     def media_insights(self, token: str, media_id: str, metrics: tuple[str, ...]) -> dict[str, Any]:
         if self._readable(token) == "basic":
             raise MetaError("meta_permission_missing", meta_code=10)
         known = INSIGHTS.get(media_id)
+        if known is None:
+            known = HISTORY_INSIGHTS.get(media_id)
         if known is None:
             raise MetaError("meta_request_rejected", meta_code=100)
         return {name: known[name] for name in metrics if name in known}

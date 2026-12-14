@@ -67,6 +67,12 @@ class Settings(BaseSettings):
     # Where the browser is sent after the callback. Defaults to the first
     # allowed origin.
     public_base_url: str = ""
+    # Historical import (docs/instagram.md): most media one run may read
+    # before it pauses, media asked for per page, and the attempt timeout of
+    # the import job (it reads page after page, so it gets its own).
+    instagram_import_max_items: int = 2000
+    instagram_import_page_size: int = 25
+    instagram_history_attempt_timeout_seconds: int = 1800
 
     # How long an invitation link stays usable (1 hour to 30 days).
     invitation_ttl_hours: int = 72
@@ -131,6 +137,16 @@ class Settings(BaseSettings):
         if not 1 <= value <= 720:
             raise ValueError("GLOWLABS_INVITATION_TTL_HOURS must be between 1 and 720")
         return value
+
+    @model_validator(mode="after")
+    def _import_bounds(self) -> "Settings":
+        if not 1 <= self.instagram_import_max_items <= 10000:
+            raise ValueError("GLOWLABS_INSTAGRAM_IMPORT_MAX_ITEMS must be between 1 and 10000")
+        if not 1 <= self.instagram_import_page_size <= 100:
+            raise ValueError("GLOWLABS_INSTAGRAM_IMPORT_PAGE_SIZE must be between 1 and 100")
+        if self.instagram_history_attempt_timeout_seconds < 1:
+            raise ValueError("GLOWLABS_INSTAGRAM_HISTORY_ATTEMPT_TIMEOUT_SECONDS must be positive")
+        return self
 
     @field_validator("upload_max_bytes")
     @classmethod

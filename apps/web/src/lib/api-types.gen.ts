@@ -198,6 +198,61 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/meta/client-link/inspect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Inspect Link
+         * @description What the client's page shows before anything happens. An unknown link
+         *     learns nothing but ``invalid``.
+         */
+        post: operations["inspect_link_api_v1_meta_client_link_inspect_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/meta/client-link/result": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Link Result */
+        get: operations["link_result_api_v1_meta_client_link_result_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/meta/client-link/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start From Link */
+        post: operations["start_from_link_api_v1_meta_client_link_start_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/orgs/{org_id}/assets/{asset_id}": {
         parameters: {
             query?: never;
@@ -452,6 +507,80 @@ export interface paths {
          *     authorized the app removes it from its own connected apps (docs/instagram.md).
          */
         post: operations["disconnect_api_v1_orgs__org_id__brands__brand_id__instagram_disconnect_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org_id}/brands/{brand_id}/instagram/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get History */
+        get: operations["get_history_api_v1_orgs__org_id__brands__brand_id__instagram_history_get"];
+        put?: never;
+        /** Start History */
+        post: operations["start_history_api_v1_orgs__org_id__brands__brand_id__instagram_history_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org_id}/brands/{brand_id}/instagram/history/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel History
+         * @description Stop the active import. Stored media and the checkpoint are kept; the
+         *     import can be resumed.
+         */
+        post: operations["cancel_history_api_v1_orgs__org_id__brands__brand_id__instagram_history_cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org_id}/brands/{brand_id}/instagram/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Links */
+        get: operations["list_links_api_v1_orgs__org_id__brands__brand_id__instagram_invitations_get"];
+        put?: never;
+        /** Create Link */
+        post: operations["create_link_api_v1_orgs__org_id__brands__brand_id__instagram_invitations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org_id}/brands/{brand_id}/instagram/invitations/{invitation_id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revoke Link */
+        post: operations["revoke_link_api_v1_orgs__org_id__brands__brand_id__instagram_invitations__invitation_id__revoke_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1603,6 +1732,8 @@ export interface components {
             candidates: components["schemas"]["InstagramAccountCandidate"][];
             /** Connected At */
             connected_at: string | null;
+            /** Connected Via Invitation */
+            connected_via_invitation: boolean;
             /** Disconnected At */
             disconnected_at: string | null;
             /** Ig User Id */
@@ -1642,10 +1773,264 @@ export interface components {
             /** Username */
             username: string | null;
         };
+        /** InstagramCoverageGap */
+        InstagramCoverageGap: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "never_imported" | "not_exhausted" | "provider_count_mismatch" | "provider_limit_10k" | "insights_older_than_retention" | "insights_permission_not_granted" | "items_skipped";
+            /** Count */
+            count: number | null;
+        };
+        /** InstagramCoverageOut */
+        InstagramCoverageOut: {
+            /** By Product Type */
+            by_product_type: {
+                [key: string]: number;
+            };
+            /** Gaps */
+            gaps: components["schemas"]["InstagramCoverageGap"][];
+            /** Newest Posted At */
+            newest_posted_at: string | null;
+            /** Oldest Posted At */
+            oldest_posted_at: string | null;
+            /** Provider Media Count */
+            provider_media_count: number | null;
+            /** Stored Total */
+            stored_total: number;
+            /** Unavailable */
+            unavailable: components["schemas"]["InstagramUnavailableCount"][];
+        };
+        /** InstagramHistoryCancelled */
+        InstagramHistoryCancelled: {
+            import: components["schemas"]["InstagramImportOut"];
+        };
+        /** InstagramHistoryStart */
+        InstagramHistoryStart: {
+            /** Max Items */
+            max_items?: number | null;
+            /**
+             * Restart
+             * @default false
+             */
+            restart: boolean;
+        };
+        /** InstagramHistoryStarted */
+        InstagramHistoryStarted: {
+            /** Already Running */
+            already_running: boolean;
+            import: components["schemas"]["InstagramImportOut"];
+        };
+        /** InstagramHistoryView */
+        InstagramHistoryView: {
+            coverage: components["schemas"]["InstagramCoverageOut"];
+            import: components["schemas"]["InstagramImportOut"] | null;
+        };
+        /** InstagramImportOut */
+        InstagramImportOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Error Code */
+            error_code: string | null;
+            /** Exhausted */
+            exhausted: boolean;
+            /** Finished At */
+            finished_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Item Limit */
+            item_limit: number;
+            /** Items New */
+            items_new: number;
+            /** Items Seen */
+            items_seen: number;
+            /** Items Skipped */
+            items_skipped: number;
+            /** Items Updated */
+            items_updated: number;
+            /** Job Id */
+            job_id: string | null;
+            /** Job Status */
+            job_status: ("queued" | "running" | "cancel_requested" | "retry_wait" | "succeeded" | "failed" | "cancelled" | "dead_letter") | null;
+            /** Newest Posted At */
+            newest_posted_at: string | null;
+            /** Oldest Posted At */
+            oldest_posted_at: string | null;
+            /** Page Size */
+            page_size: number;
+            /** Pages Done */
+            pages_done: number;
+            /** Pause Reason */
+            pause_reason: ("item_limit" | "attempts_exhausted") | null;
+            /** Progress Percent */
+            progress_percent: number | null;
+            /** Provider Media Count */
+            provider_media_count: number | null;
+            /** Rate Limit Hits */
+            rate_limit_hits: number;
+            /** Resumable */
+            resumable: boolean;
+            /** Run Items */
+            run_items: number;
+            /** Runs */
+            runs: number;
+            /** Started At */
+            started_at: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "running" | "waiting" | "paused" | "completed" | "cancelled" | "failed";
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * InstagramLinkCreate
+         * @description A client connection link; it expires after this many hours.
+         */
+        InstagramLinkCreate: {
+            /**
+             * Expires In Hours
+             * @default 72
+             */
+            expires_in_hours: number;
+        };
+        /** InstagramLinkCreated */
+        InstagramLinkCreated: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Status
+             * @constant
+             */
+            status: "pending";
+            /** Url */
+            url: string;
+        };
+        /**
+         * InstagramLinkInfo
+         * @description What the client's page shows. An unknown link has only ``status``.
+         */
+        InstagramLinkInfo: {
+            /** Brand Name */
+            brand_name?: string | null;
+            /** Expires At */
+            expires_at?: string | null;
+            /** Mode */
+            mode?: ("mock" | "live") | null;
+            /** Organization Name */
+            organization_name?: string | null;
+            /** Permissions */
+            permissions?: string[] | null;
+            /** Read Only */
+            read_only?: true | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "invalid" | "pending" | "expired" | "revoked" | "used";
+        };
+        /** InstagramLinkList */
+        InstagramLinkList: {
+            /** Items */
+            items: components["schemas"]["InstagramLinkOut"][];
+        };
+        /**
+         * InstagramLinkOut
+         * @description A client connection link. Never contains its secret.
+         */
+        InstagramLinkOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Last Outcome */
+            last_outcome: string | null;
+            /** Last Outcome At */
+            last_outcome_at: string | null;
+            /** Opened At */
+            opened_at: string | null;
+            /** Revoked At */
+            revoked_at: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "used" | "expired" | "revoked";
+            /** Used At */
+            used_at: string | null;
+        };
+        /**
+         * InstagramLinkResult
+         * @description How this browser's last authorization from a link ended.
+         */
+        InstagramLinkResult: {
+            /** Accounts */
+            accounts?: string[] | null;
+            /** Brand Name */
+            brand_name?: string | null;
+            /** Can Retry */
+            can_retry?: boolean | null;
+            /** Connection Status */
+            connection_status?: string | null;
+            /** Organization Name */
+            organization_name?: string | null;
+            /** Outcome */
+            outcome: string;
+            /** Read Only */
+            read_only?: true | null;
+            /** Username */
+            username?: string | null;
+        };
+        /**
+         * InstagramLinkToken
+         * @description The secret of a client connection link, as the page read it from the
+         *     address fragment. Travels in the body, never in an address.
+         */
+        InstagramLinkToken: {
+            /** Token */
+            token: string;
+        };
         /** InstagramMediaList */
         InstagramMediaList: {
             /** Items */
             items: components["schemas"]["InstagramMediaOut"][];
+            /** Total */
+            total: number;
         };
         /** InstagramMediaOut */
         InstagramMediaOut: {
@@ -1699,6 +2084,15 @@ export interface components {
              * @enum {string}
              */
             status: "queued" | "running" | "cancel_requested" | "retry_wait" | "succeeded" | "failed" | "cancelled" | "dead_letter";
+        };
+        /** InstagramUnavailableCount */
+        InstagramUnavailableCount: {
+            /** Count */
+            count: number;
+            /** Metric */
+            metric: string;
+            /** Reason */
+            reason: string;
         };
         /** InvitationAccepted */
         InvitationAccepted: {
@@ -1878,7 +2272,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "brand_snapshot" | "structured_summary" | "evidence_brief" | "conversation_flow" | "instagram_sync";
+            kind: "brand_snapshot" | "structured_summary" | "evidence_brief" | "conversation_flow" | "instagram_sync" | "instagram_history";
             /** Max Attempts */
             max_attempts: number;
             /**
@@ -1961,7 +2355,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "brand_snapshot" | "structured_summary" | "evidence_brief" | "conversation_flow" | "instagram_sync";
+            kind: "brand_snapshot" | "structured_summary" | "evidence_brief" | "conversation_flow" | "instagram_sync" | "instagram_history";
             /** Max Attempts */
             max_attempts: number;
             /**
@@ -2048,7 +2442,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "brand_snapshot" | "structured_summary" | "evidence_brief" | "conversation_flow" | "instagram_sync";
+            kind: "brand_snapshot" | "structured_summary" | "evidence_brief" | "conversation_flow" | "instagram_sync" | "instagram_history";
             /** Max Attempts */
             max_attempts: number;
             /**
@@ -2777,6 +3171,92 @@ export interface operations {
             };
         };
     };
+    inspect_link_api_v1_meta_client_link_inspect_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InstagramLinkToken"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstagramLinkInfo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    link_result_api_v1_meta_client_link_result_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstagramLinkResult"];
+                };
+            };
+        };
+    };
+    start_from_link_api_v1_meta_client_link_start_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InstagramLinkToken"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstagramAuthorization"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_asset_api_v1_orgs__org_id__assets__asset_id__get: {
         parameters: {
             query?: never;
@@ -3415,9 +3895,213 @@ export interface operations {
             };
         };
     };
-    list_media_api_v1_orgs__org_id__brands__brand_id__instagram_media_get: {
+    get_history_api_v1_orgs__org_id__brands__brand_id__instagram_history_get: {
         parameters: {
             query?: never;
+            header?: never;
+            path: {
+                brand_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstagramHistoryView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_history_api_v1_orgs__org_id__brands__brand_id__instagram_history_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["InstagramHistoryStart"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstagramHistoryStarted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_history_api_v1_orgs__org_id__brands__brand_id__instagram_history_cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstagramHistoryCancelled"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_links_api_v1_orgs__org_id__brands__brand_id__instagram_invitations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstagramLinkList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_link_api_v1_orgs__org_id__brands__brand_id__instagram_invitations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["InstagramLinkCreate"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstagramLinkCreated"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_link_api_v1_orgs__org_id__brands__brand_id__instagram_invitations__invitation_id__revoke_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: string;
+                invitation_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstagramLinkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_media_api_v1_orgs__org_id__brands__brand_id__instagram_media_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path: {
                 brand_id: string;
@@ -3855,7 +4539,7 @@ export interface operations {
         parameters: {
             query?: {
                 brand_id?: string | null;
-                kind?: ("brand_snapshot" | "structured_summary" | "evidence_brief" | "conversation_flow" | "instagram_sync") | null;
+                kind?: ("brand_snapshot" | "structured_summary" | "evidence_brief" | "conversation_flow" | "instagram_sync" | "instagram_history") | null;
                 limit?: number;
             };
             header?: never;

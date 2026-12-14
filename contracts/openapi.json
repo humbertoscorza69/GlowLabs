@@ -2139,6 +2139,10 @@
             ],
             "title": "Connected At"
           },
+          "connected_via_invitation": {
+            "title": "Connected Via Invitation",
+            "type": "boolean"
+          },
           "disconnected_at": {
             "anyOf": [
               {
@@ -2312,9 +2316,813 @@
           "disconnected_at",
           "last_synced_at",
           "last_sync_job_id",
-          "last_error"
+          "last_error",
+          "connected_via_invitation"
         ],
         "title": "InstagramConnectionOut",
+        "type": "object"
+      },
+      "InstagramCoverageGap": {
+        "properties": {
+          "code": {
+            "enum": [
+              "never_imported",
+              "not_exhausted",
+              "provider_count_mismatch",
+              "provider_limit_10k",
+              "insights_older_than_retention",
+              "insights_permission_not_granted",
+              "items_skipped"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Count"
+          }
+        },
+        "required": [
+          "code",
+          "count"
+        ],
+        "title": "InstagramCoverageGap",
+        "type": "object"
+      },
+      "InstagramCoverageOut": {
+        "properties": {
+          "by_product_type": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "By Product Type",
+            "type": "object"
+          },
+          "gaps": {
+            "items": {
+              "$ref": "#/components/schemas/InstagramCoverageGap"
+            },
+            "title": "Gaps",
+            "type": "array"
+          },
+          "newest_posted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Newest Posted At"
+          },
+          "oldest_posted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Oldest Posted At"
+          },
+          "provider_media_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider Media Count"
+          },
+          "stored_total": {
+            "title": "Stored Total",
+            "type": "integer"
+          },
+          "unavailable": {
+            "items": {
+              "$ref": "#/components/schemas/InstagramUnavailableCount"
+            },
+            "title": "Unavailable",
+            "type": "array"
+          }
+        },
+        "required": [
+          "stored_total",
+          "oldest_posted_at",
+          "newest_posted_at",
+          "provider_media_count",
+          "by_product_type",
+          "unavailable",
+          "gaps"
+        ],
+        "title": "InstagramCoverageOut",
+        "type": "object"
+      },
+      "InstagramHistoryCancelled": {
+        "properties": {
+          "import": {
+            "$ref": "#/components/schemas/InstagramImportOut"
+          }
+        },
+        "required": [
+          "import"
+        ],
+        "title": "InstagramHistoryCancelled",
+        "type": "object"
+      },
+      "InstagramHistoryStart": {
+        "additionalProperties": false,
+        "properties": {
+          "max_items": {
+            "anyOf": [
+              {
+                "maximum": 10000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Items"
+          },
+          "restart": {
+            "default": false,
+            "title": "Restart",
+            "type": "boolean"
+          }
+        },
+        "title": "InstagramHistoryStart",
+        "type": "object"
+      },
+      "InstagramHistoryStarted": {
+        "properties": {
+          "already_running": {
+            "title": "Already Running",
+            "type": "boolean"
+          },
+          "import": {
+            "$ref": "#/components/schemas/InstagramImportOut"
+          }
+        },
+        "required": [
+          "import",
+          "already_running"
+        ],
+        "title": "InstagramHistoryStarted",
+        "type": "object"
+      },
+      "InstagramHistoryView": {
+        "properties": {
+          "coverage": {
+            "$ref": "#/components/schemas/InstagramCoverageOut"
+          },
+          "import": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InstagramImportOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "import",
+          "coverage"
+        ],
+        "title": "InstagramHistoryView",
+        "type": "object"
+      },
+      "InstagramImportOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "exhausted": {
+            "title": "Exhausted",
+            "type": "boolean"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "item_limit": {
+            "title": "Item Limit",
+            "type": "integer"
+          },
+          "items_new": {
+            "title": "Items New",
+            "type": "integer"
+          },
+          "items_seen": {
+            "title": "Items Seen",
+            "type": "integer"
+          },
+          "items_skipped": {
+            "title": "Items Skipped",
+            "type": "integer"
+          },
+          "items_updated": {
+            "title": "Items Updated",
+            "type": "integer"
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          },
+          "job_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "queued",
+                  "running",
+                  "cancel_requested",
+                  "retry_wait",
+                  "succeeded",
+                  "failed",
+                  "cancelled",
+                  "dead_letter"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Status"
+          },
+          "newest_posted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Newest Posted At"
+          },
+          "oldest_posted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Oldest Posted At"
+          },
+          "page_size": {
+            "title": "Page Size",
+            "type": "integer"
+          },
+          "pages_done": {
+            "title": "Pages Done",
+            "type": "integer"
+          },
+          "pause_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "item_limit",
+                  "attempts_exhausted"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pause Reason"
+          },
+          "progress_percent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Progress Percent"
+          },
+          "provider_media_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider Media Count"
+          },
+          "rate_limit_hits": {
+            "title": "Rate Limit Hits",
+            "type": "integer"
+          },
+          "resumable": {
+            "title": "Resumable",
+            "type": "boolean"
+          },
+          "run_items": {
+            "title": "Run Items",
+            "type": "integer"
+          },
+          "runs": {
+            "title": "Runs",
+            "type": "integer"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "running",
+              "waiting",
+              "paused",
+              "completed",
+              "cancelled",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "pause_reason",
+          "error_code",
+          "job_id",
+          "job_status",
+          "runs",
+          "item_limit",
+          "page_size",
+          "exhausted",
+          "pages_done",
+          "run_items",
+          "items_seen",
+          "items_new",
+          "items_updated",
+          "items_skipped",
+          "rate_limit_hits",
+          "provider_media_count",
+          "oldest_posted_at",
+          "newest_posted_at",
+          "progress_percent",
+          "resumable",
+          "created_at",
+          "started_at",
+          "updated_at",
+          "finished_at"
+        ],
+        "title": "InstagramImportOut",
+        "type": "object"
+      },
+      "InstagramLinkCreate": {
+        "additionalProperties": false,
+        "description": "A client connection link; it expires after this many hours.",
+        "properties": {
+          "expires_in_hours": {
+            "default": 72,
+            "maximum": 168.0,
+            "minimum": 1.0,
+            "title": "Expires In Hours",
+            "type": "integer"
+          }
+        },
+        "title": "InstagramLinkCreate",
+        "type": "object"
+      },
+      "InstagramLinkCreated": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "status": {
+            "const": "pending",
+            "title": "Status",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "url",
+          "expires_at",
+          "created_at"
+        ],
+        "title": "InstagramLinkCreated",
+        "type": "object"
+      },
+      "InstagramLinkInfo": {
+        "description": "What the client's page shows. An unknown link has only ``status``.",
+        "properties": {
+          "brand_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brand Name"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "mock",
+                  "live"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mode"
+          },
+          "organization_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organization Name"
+          },
+          "permissions": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Permissions"
+          },
+          "read_only": {
+            "anyOf": [
+              {
+                "const": true,
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read Only"
+          },
+          "status": {
+            "enum": [
+              "invalid",
+              "pending",
+              "expired",
+              "revoked",
+              "used"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "InstagramLinkInfo",
+        "type": "object"
+      },
+      "InstagramLinkList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/InstagramLinkOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "InstagramLinkList",
+        "type": "object"
+      },
+      "InstagramLinkOut": {
+        "description": "A client connection link. Never contains its secret.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_outcome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Outcome"
+          },
+          "last_outcome_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Outcome At"
+          },
+          "opened_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opened At"
+          },
+          "revoked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revoked At"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "used",
+              "expired",
+              "revoked"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "used_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Used At"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "created_at",
+          "expires_at",
+          "opened_at",
+          "used_at",
+          "revoked_at",
+          "last_outcome",
+          "last_outcome_at"
+        ],
+        "title": "InstagramLinkOut",
+        "type": "object"
+      },
+      "InstagramLinkResult": {
+        "description": "How this browser's last authorization from a link ended.",
+        "properties": {
+          "accounts": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accounts"
+          },
+          "brand_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brand Name"
+          },
+          "can_retry": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Can Retry"
+          },
+          "connection_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connection Status"
+          },
+          "organization_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organization Name"
+          },
+          "outcome": {
+            "title": "Outcome",
+            "type": "string"
+          },
+          "read_only": {
+            "anyOf": [
+              {
+                "const": true,
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read Only"
+          },
+          "username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Username"
+          }
+        },
+        "required": [
+          "outcome"
+        ],
+        "title": "InstagramLinkResult",
+        "type": "object"
+      },
+      "InstagramLinkToken": {
+        "additionalProperties": false,
+        "description": "The secret of a client connection link, as the page read it from the\naddress fragment. Travels in the body, never in an address.",
+        "properties": {
+          "token": {
+            "maxLength": 200,
+            "minLength": 20,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "InstagramLinkToken",
         "type": "object"
       },
       "InstagramMediaList": {
@@ -2325,10 +3133,15 @@
             },
             "title": "Items",
             "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
           }
         },
         "required": [
-          "items"
+          "items",
+          "total"
         ],
         "title": "InstagramMediaList",
         "type": "object"
@@ -2483,6 +3296,29 @@
           "already_running"
         ],
         "title": "InstagramSyncSubmitted",
+        "type": "object"
+      },
+      "InstagramUnavailableCount": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "metric": {
+            "title": "Metric",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "metric",
+          "reason",
+          "count"
+        ],
+        "title": "InstagramUnavailableCount",
         "type": "object"
       },
       "InvitationAccepted": {
@@ -2895,7 +3731,8 @@
               "structured_summary",
               "evidence_brief",
               "conversation_flow",
-              "instagram_sync"
+              "instagram_sync",
+              "instagram_history"
             ],
             "title": "Kind",
             "type": "string"
@@ -3114,7 +3951,8 @@
               "structured_summary",
               "evidence_brief",
               "conversation_flow",
-              "instagram_sync"
+              "instagram_sync",
+              "instagram_history"
             ],
             "title": "Kind",
             "type": "string"
@@ -3314,7 +4152,8 @@
               "structured_summary",
               "evidence_brief",
               "conversation_flow",
-              "instagram_sync"
+              "instagram_sync",
+              "instagram_history"
             ],
             "title": "Kind",
             "type": "string"
@@ -4943,6 +5782,110 @@
         ]
       }
     },
+    "/api/v1/meta/client-link/inspect": {
+      "post": {
+        "description": "What the client's page shows before anything happens. An unknown link\nlearns nothing but ``invalid``.",
+        "operationId": "inspect_link_api_v1_meta_client_link_inspect_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InstagramLinkToken"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstagramLinkInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Inspect Link",
+        "tags": [
+          "instagram"
+        ]
+      }
+    },
+    "/api/v1/meta/client-link/result": {
+      "get": {
+        "operationId": "link_result_api_v1_meta_client_link_result_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstagramLinkResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Link Result",
+        "tags": [
+          "instagram"
+        ]
+      }
+    },
+    "/api/v1/meta/client-link/start": {
+      "post": {
+        "operationId": "start_from_link_api_v1_meta_client_link_start_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InstagramLinkToken"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstagramAuthorization"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start From Link",
+        "tags": [
+          "instagram"
+        ]
+      }
+    },
     "/api/v1/orgs/{org_id}/assets/{asset_id}": {
       "get": {
         "operationId": "get_asset_api_v1_orgs__org_id__assets__asset_id__get",
@@ -6036,6 +6979,365 @@
         ]
       }
     },
+    "/api/v1/orgs/{org_id}/brands/{brand_id}/instagram/history": {
+      "get": {
+        "operationId": "get_history_api_v1_orgs__org_id__brands__brand_id__instagram_history_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "brand_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Brand Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstagramHistoryView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get History",
+        "tags": [
+          "instagram"
+        ]
+      },
+      "post": {
+        "operationId": "start_history_api_v1_orgs__org_id__brands__brand_id__instagram_history_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "brand_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Brand Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/InstagramHistoryStart"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstagramHistoryStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start History",
+        "tags": [
+          "instagram"
+        ]
+      }
+    },
+    "/api/v1/orgs/{org_id}/brands/{brand_id}/instagram/history/cancel": {
+      "post": {
+        "description": "Stop the active import. Stored media and the checkpoint are kept; the\nimport can be resumed.",
+        "operationId": "cancel_history_api_v1_orgs__org_id__brands__brand_id__instagram_history_cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "brand_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Brand Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstagramHistoryCancelled"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel History",
+        "tags": [
+          "instagram"
+        ]
+      }
+    },
+    "/api/v1/orgs/{org_id}/brands/{brand_id}/instagram/invitations": {
+      "get": {
+        "operationId": "list_links_api_v1_orgs__org_id__brands__brand_id__instagram_invitations_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "brand_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Brand Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstagramLinkList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Links",
+        "tags": [
+          "instagram"
+        ]
+      },
+      "post": {
+        "operationId": "create_link_api_v1_orgs__org_id__brands__brand_id__instagram_invitations_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "brand_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Brand Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/InstagramLinkCreate"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstagramLinkCreated"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Link",
+        "tags": [
+          "instagram"
+        ]
+      }
+    },
+    "/api/v1/orgs/{org_id}/brands/{brand_id}/instagram/invitations/{invitation_id}/revoke": {
+      "post": {
+        "operationId": "revoke_link_api_v1_orgs__org_id__brands__brand_id__instagram_invitations__invitation_id__revoke_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "brand_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Brand Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "invitation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Invitation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstagramLinkOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Revoke Link",
+        "tags": [
+          "instagram"
+        ]
+      }
+    },
     "/api/v1/orgs/{org_id}/brands/{brand_id}/instagram/media": {
       "get": {
         "operationId": "list_media_api_v1_orgs__org_id__brands__brand_id__instagram_media_get",
@@ -6058,6 +7360,29 @@
               "format": "uuid",
               "title": "Org Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
             }
           }
         ],
@@ -6803,7 +8128,8 @@
                     "structured_summary",
                     "evidence_brief",
                     "conversation_flow",
-                    "instagram_sync"
+                    "instagram_sync",
+                    "instagram_history"
                   ],
                   "type": "string"
                 },

@@ -55,6 +55,19 @@ const api = http.createServer((req, res) => {
       res.end();
       return;
     }
+    if (req.url.startsWith("/api/v1/meta/client-link/start")) {
+      res.writeHead(200, {
+        "content-type": "application/json",
+        "set-cookie": ["glowlabs_connect=tok123; Max-Age=3600; Path=/api/v1/meta; HttpOnly; SameSite=lax"],
+      });
+      res.end(JSON.stringify({ authorization_url: "/api/v1/meta/mock/dialog?state=s" }));
+      return;
+    }
+    if (req.url.startsWith("/api/v1/meta/client-link/result")) {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ cookie: req.headers.cookie ?? null }));
+      return;
+    }
     if (req.url.startsWith("/api/v1/meta/mock/dialog")) {
       res.writeHead(200, { "content-type": "text/html; charset=utf-8", "content-security-policy": "default-src 'none'" });
       res.end('<p id="mock-notice">This is not Meta</p>');
@@ -295,4 +308,22 @@ test("a client that disconnects mid-upload frees the API connection", async () =
   await settle();
   const [record] = reached("/api/v1/gone/assets");
   assert.ok(record.closed && !record.complete, "the API connection must be closed");
+});
+
+test("the client-link cookie (Path=/api/v1/meta) is returned intact and sent back to the API", async () => {
+  const started = await call("POST", ["v1", "meta", "client-link", "start"], {
+    headers: { "content-type": "application/json", origin: "http://127.0.0.1:3100" },
+    body: JSON.stringify({ token: "t".repeat(12) }),
+  });
+  assert.equal(started.status, 200);
+  assert.deepEqual(started.headers.getSetCookie(), [
+    "glowlabs_connect=tok123; Max-Age=3600; Path=/api/v1/meta; HttpOnly; SameSite=lax",
+  ]);
+  // No session is needed: the request carries only the client-link cookie.
+  const result = await call("GET", ["v1", "meta", "client-link", "result"], {
+    headers: { cookie: "glowlabs_connect=tok123" },
+  });
+  assert.deepEqual(await result.json(), { cookie: "glowlabs_connect=tok123" });
+  const [record] = reached("/api/v1/meta/client-link/start");
+  assert.equal(JSON.parse(record.body).token, "t".repeat(12));
 });

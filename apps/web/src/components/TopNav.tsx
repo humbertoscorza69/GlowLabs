@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LOCALES, type Locale } from "@/i18n";
 import { useLocale } from "@/i18n/LocaleProvider";
+import { isPublicPath } from "@/lib/client-link";
 import { useSession } from "@/lib/session";
 
 export function LanguageSelector() {
@@ -32,6 +33,8 @@ export function TopNav() {
   const { me, membership, setOrganization, signOut, can } = useSession();
   const pathname = usePathname();
   const current = (href: string) => (pathname.startsWith(href) ? "page" : undefined);
+  // Public pages (a client opening a connection link) show no navigation, whoever is signed in.
+  const publicPage = isPublicPath(pathname);
 
   return (
     <header className="topnav">
@@ -39,7 +42,7 @@ export function TopNav() {
         {t("app.skipToContent")}
       </a>
       <span className="brandmark">{t("app.name")}</span>
-      {me && (
+      {me && !publicPage && (
         <nav aria-label={t("nav.main")}>
           <Link href="/brands" aria-current={current("/brands")}>
             {t("nav.brands")}
@@ -63,7 +66,7 @@ export function TopNav() {
         </nav>
       )}
       <div className="topnav-right">
-        {me && me.memberships.length > 0 && (
+        {me && !publicPage && me.memberships.length > 0 && (
           <div className="nav-control">
             <label htmlFor="org-select">{t("nav.organization")}</label>
             <select
@@ -80,7 +83,7 @@ export function TopNav() {
           </div>
         )}
         <LanguageSelector />
-        {me && (
+        {me && !publicPage && (
           <button
             type="button"
             className="button-quiet"

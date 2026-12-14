@@ -64,6 +64,7 @@ class JobOut(BaseModel):
     brand_id: UUID
     kind: Literal[
         "brand_snapshot", "structured_summary", "evidence_brief", "conversation_flow", "instagram_sync",
+        "instagram_history",
     ]
     # The validated input of the kind; ``{}`` for a kind that takes none.
     input: dict[str, Any]
@@ -334,72 +335,3 @@ class ConversationTrace(BaseModel):
     handoffs: list[HandoffOut]
     audit_events: list[AuditEventOut]
 
-
-InstagramStatus = Literal[
-    "not_connected", "needs_account_choice", "connected", "reauthorization_required", "disconnected",
-]
-
-
-class InstagramAccountCandidate(BaseModel):
-    id: str
-    username: str
-
-
-class InstagramConnectionOut(BaseModel):
-    """Never contains a token."""
-
-    brand_id: UUID
-    # How this installation reaches Meta: ``null`` (not configured), ``mock``
-    # (a stand-in, invented data) or ``live``.
-    mode: Literal["mock", "live"] | None
-    status: InstagramStatus
-    # Which mode made the stored connection; ``null`` when there is none.
-    source: Literal["mock", "live"] | None
-    read_only: Literal[True]
-    ig_user_id: str | None
-    username: str | None
-    candidates: list[InstagramAccountCandidate]
-    scopes: list[str]
-    insights_permission: bool
-    token_expires_at: datetime | None
-    # False: Meta did not say whether or when the authorization expires.
-    token_expiry_known: bool
-    # The profile as last read; a count is ``null`` with its reason in
-    # ``profile.unavailable``.
-    profile: dict[str, Any] | None
-    connected_at: datetime | None
-    disconnected_at: datetime | None
-    last_synced_at: datetime | None
-    last_sync_job_id: UUID | None
-    last_error: str | None
-
-
-class InstagramAuthorization(BaseModel):
-    authorization_url: str
-    mode: Literal["mock", "live"]
-    expires_in_seconds: int
-
-
-class InstagramSyncSubmitted(BaseModel):
-    job_id: UUID
-    status: JobStatus
-    already_running: bool
-
-
-class InstagramMediaOut(BaseModel):
-    id: UUID
-    ig_media_id: str
-    caption: str | None
-    media_type: str | None
-    media_product_type: str | None
-    permalink: str | None
-    posted_at: datetime | None
-    # A metric is a number, or ``null`` with its reason in ``unavailable``.
-    metrics: dict[str, float | None]
-    unavailable: dict[str, str]
-    source: Literal["mock", "live"]
-    synced_at: datetime
-
-
-class InstagramMediaList(BaseModel):
-    items: list[InstagramMediaOut]

@@ -52,6 +52,33 @@ def load_for_sync(conn: Connection, *, job_input: dict[str, Any], settings: Any)
     }
 
 
+def upsert_media(conn: Connection, *, org_id: UUID, brand_id: UUID, connection_id: UUID, source: str,
+                 job_id: UUID, item: dict[str, Any]) -> bool:
+    """Store one media item once per connection, whatever read it. Returns
+    True when it was new, False when an existing row was refreshed."""
+    return bool(conn.execute(
+        text("INSERT INTO instagram_media (organization_id, brand_id, connection_id, ig_media_id,"
+             " caption, media_type, media_product_type, permalink, posted_at, metrics,"
+             " unavailable, source, job_id)"
+             " VALUES (:org, :brand, :connection, :media, :caption, :type, :product, :permalink,"
+             " CAST(:posted AS timestamptz), CAST(:metrics AS jsonb), CAST(:unavailable AS jsonb),"
+             " :source, :job)"
+             " ON CONFLICT (organization_id, connection_id, ig_media_id) DO UPDATE SET"
+             " caption = EXCLUDED.caption, media_type = EXCLUDED.media_type,"
+             " media_product_type = EXCLUDED.media_product_type, permalink = EXCLUDED.permalink,"
+             " posted_at = EXCLUDED.posted_at, metrics = EXCLUDED.metrics,"
+             " unavailable = EXCLUDED.unavailable, source = EXCLUDED.source, job_id = EXCLUDED.job_id,"
+             " synced_at = now()"
+             " RETURNING (xmax = 0)"),
+        {"org": org_id, "brand": brand_id, "connection": connection_id,
+         "media": item["ig_media_id"], "caption": item.get("caption"),
+         "type": item.get("media_type"), "product": item.get("media_product_type"),
+         "permalink": item.get("permalink"), "posted": item.get("timestamp"),
+         "metrics": json.dumps(item["metrics"]), "unavailable": json.dumps(item["unavailable"]),
+         "source": source, "job": job_id},
+    ).scalar_one())
+
+
 def _connection_id(conn: Connection, job_id: UUID) -> UUID | None:
     value = conn.execute(
         text("SELECT input ->> 'connection_id' FROM jobs WHERE id = :id AND kind = 'instagram_sync'"),
@@ -89,23 +116,11 @@ def apply_sync(conn: Connection, *, org_id: UUID, job_id: UUID, result: dict[str
         {"profile": json.dumps(profile, ensure_ascii=False), "username": profile.get("username"),
          "job": job_id, "id": row["id"]},
     )
-    # The stored media is the last sync, not a history.
-    conn.execute(text("DELETE FROM instagram_media WHERE connection_id = :id"), {"id": row["id"]})
+    # Upserted, never replaced: the stored media also holds what a historical
+    # import read, and a quick sync must not delete it.
     for item in result["media"]:
-        conn.execute(
-            text("INSERT INTO instagram_media (organization_id, brand_id, connection_id, ig_media_id,"
-                 " caption, media_type, media_product_type, permalink, posted_at, metrics,"
-                 " unavailable, source, job_id)"
-                 " VALUES (:org, :brand, :connection, :media, :caption, :type, :product, :permalink,"
-                 " CAST(:posted AS timestamptz), CAST(:metrics AS jsonb), CAST(:unavailable AS jsonb),"
-                 " :source, :job)"),
-            {"org": org_id, "brand": row["brand_id"], "connection": row["id"],
-             "media": item["ig_media_id"], "caption": item.get("caption"),
-             "type": item.get("media_type"), "product": item.get("media_product_type"),
-             "permalink": item.get("permalink"), "posted": item.get("timestamp"),
-             "metrics": json.dumps(item["metrics"]), "unavailable": json.dumps(item["unavailable"]),
-             "source": result["source"], "job": job_id},
-        )
+        upsert_media(conn, org_id=org_id, brand_id=row["brand_id"], connection_id=row["id"],
+                     source=result["source"], job_id=job_id, item=item)
     audit(conn, org_id=org_id, actor_label=ACTOR, action="instagram.synced",
           entity_type="instagram_connection", entity_id=row["id"], job_id=job_id,
           data={"brand_id": str(row["brand_id"]), "source": result["source"],

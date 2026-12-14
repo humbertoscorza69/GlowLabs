@@ -83,6 +83,7 @@ class BrandUpdate(_Strict):
 
 JobKind = Literal[
     "brand_snapshot", "structured_summary", "evidence_brief", "conversation_flow", "instagram_sync",
+    "instagram_history",
 ]
 
 
@@ -226,3 +227,23 @@ class SyntheticCommentCreate(_Strict):
 
 class InstagramAccountChoice(_Strict):
     ig_user_id: str = Field(min_length=1, max_length=64, pattern=r"^[0-9]+$")
+
+
+class InstagramLinkCreate(_Strict):
+    """A client connection link; it expires after this many hours."""
+
+    expires_in_hours: int = Field(default=72, ge=1, le=168)
+
+
+class InstagramLinkToken(_Strict):
+    """The secret of a client connection link, as the page read it from the
+    address fragment. Travels in the body, never in an address."""
+
+    token: str = Field(min_length=20, max_length=200)
+
+
+class InstagramHistoryStart(_Strict):
+    # Most media this run may read; default: the installation's setting.
+    max_items: int | None = Field(default=None, ge=1, le=10000)
+    # True: start a new import from the newest media instead of resuming.
+    restart: bool = False

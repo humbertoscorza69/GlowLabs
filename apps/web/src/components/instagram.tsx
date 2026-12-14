@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { InstagramMediaTable, InstagramProfile } from "@/components/instagram-data";
+import { HistoryPanel } from "@/components/instagram-history";
+import { ClientLinks } from "@/components/instagram-link";
 import { ErrorMessage, usePolling } from "@/components/ui";
 import { useLocale } from "@/i18n/LocaleProvider";
 import { type Job, api } from "@/lib/api";
@@ -17,10 +19,12 @@ import {
   outcomeKey,
   syncIsActive,
 } from "@/lib/instagram";
+import { MEDIA_PAGE, hasMoreMedia } from "@/lib/instagram-history";
 
 type Authorization = { authorization_url: string };
 type Submitted = { job_id: string; status: string; already_running: boolean };
 type Message = { key: string; ok: boolean };
+type MediaPage = { items: InstagramMedia[]; total: number };
 
 /** Read-only Instagram connection of a brand: connect, choose the account,
  * read the profile and recent posts, disconnect. GlowLabs never publishes,
@@ -43,6 +47,8 @@ export function InstagramSection({
   const base = `/orgs/${orgId}/brands/${brandId}/instagram`;
   const [connection, setConnection] = useState<InstagramConnection | null>(null);
   const [media, setMedia] = useState<InstagramMedia[]>([]);
+  const [mediaTotal, setMediaTotal] = useState(0);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [message, setMessage] = useState<Message | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState<"" | "connect" | "select" | "sync" | "disconnect">("");
@@ -50,20 +56,25 @@ export function InstagramSection({
   const [choice, setChoice] = useState("");
   const [jobId, setJobId] = useState<string | null>(null);
   const checkedLastJob = useRef(false);
+  const lastStatus = useRef<string | null>(null);
 
   /** Read the connection and, when something was read, the posts. */
   const reload = useCallback(async (): Promise<InstagramConnection | null> => {
     if (!canRead) return null;
     try {
       const current = await api<InstagramConnection>(base);
+      lastStatus.current = current.status;
       setConnection(current);
       setChoice((previous) =>
         current.candidates.some((candidate) => candidate.id === previous) ? previous : (current.candidates[0]?.id ?? ""),
       );
-      if (current.status === "connected" && current.last_synced_at) {
-        setMedia((await api<{ items: InstagramMedia[] }>(`${base}/media`)).items);
+      if (current.status === "connected") {
+        const page = await api<MediaPage>(`${base}/media?limit=${MEDIA_PAGE}&offset=0`);
+        setMedia(page.items);
+        setMediaTotal(page.total);
       } else {
         setMedia([]);
+        setMediaTotal(0);
       }
       return current;
     } catch (caught) {
@@ -102,6 +113,38 @@ export function InstagramSection({
     else setMessage({ key: "instagram.syncFailed", ok: false });
   }, [jobId, orgId, reload]);
   usePolling(() => void pollJob(), 1000, jobId !== null);
+
+  // A client link finished an attempt, or an import stopped: read the connection and the posts again.
+  const onExternalChange = useCallback(async () => {
+    const before = lastStatus.current;
+    const current = await reload();
+    if (!current || current.status === before) return;
+    if (current.status === "reauthorization_required") setMessage({ key: "instagram.reauthStatus", ok: false });
+    else if (current.status === "connected") setMessage({ key: "instagramOutcomes.connected", ok: true });
+    else if (current.status === "needs_account_choice") setMessage({ key: "instagramOutcomes.choose_account", ok: true });
+  }, [reload]);
+  const onHistoryFinished = useCallback(async () => {
+    const current = await reload();
+    if (current?.status === "reauthorization_required") setMessage({ key: "instagram.reauthStatus", ok: false });
+  }, [reload]);
+  const onHistoryMessage = useCallback((key: string, ok: boolean) => setMessage({ key, ok }), []);
+
+  async function onShowMore() {
+    setLoadingMore(true);
+    setError(null);
+    try {
+      const page = await api<MediaPage>(`${base}/media?limit=${MEDIA_PAGE}&offset=${media.length}`);
+      setMedia((previous) => {
+        const known = new Set(previous.map((item) => item.id));
+        return [...previous, ...page.items.filter((item) => !known.has(item.id))];
+      });
+      setMediaTotal(page.total);
+    } catch (caught) {
+      setError(caught);
+    } finally {
+      setLoadingMore(false);
+    }
+  }
 
   async function run(kind: typeof busy, action: () => Promise<void>) {
     setBusy(kind);
@@ -293,17 +336,34 @@ export function InstagramSection({
             </div>
           )}
 
+          <HistoryPanel base={base} canSync={canSync} onFinished={() => void onHistoryFinished()} onMessage={onHistoryMessage} />
           {connection.profile && <InstagramProfile profile={connection.profile} />}
-          {connection.last_synced_at && (
+          {(connection.last_synced_at || mediaTotal > 0) && (
             <>
               <h3>{t("instagram.mediaTitle")}</h3>
               {media.length === 0 && <p className="muted">{t("instagram.mediaEmpty")}</p>}
               {media.length > 0 && <InstagramMediaTable items={media} />}
+              {media.length > 0 && (
+                <p className="muted" data-testid="instagram-media-count">
+                  {t("instagramHistory.shown", { shown: format.number(media.length), total: format.number(mediaTotal) })}
+                </p>
+              )}
+              {hasMoreMedia(media.length, mediaTotal) && (
+                <button id="instagram-media-more" data-testid="instagram-media-more" type="button" onClick={() => void onShowMore()} disabled={loadingMore}>
+                  {loadingMore ? t("instagramHistory.loadingMore") : t("instagramHistory.showMore")}
+                </button>
+              )}
             </>
           )}
         </>
       )}
       {status !== "connected" && lastErrorNote}
+      {connection && status === "reauthorization_required" && canRead && (
+        <HistoryPanel base={base} canSync={false} readOnly onFinished={() => void onHistoryFinished()} onMessage={onHistoryMessage} />
+      )}
+      {connection && connection.mode !== null && canRead && (
+        <ClientLinks base={base} canConnect={canConnect} onLinkUsed={() => void onExternalChange()} />
+      )}
     </section>
   );
 }

@@ -15,21 +15,21 @@ messages or touches ads.
 from __future__ import annotations
 
 import html
-import json
 import urllib.parse
 import uuid
 from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import Connection, text
 
 from glowlabs.api.deps import DbConn, OrgContext, require_org, require_session
 from glowlabs.api.errors import ApiError, not_found
+from glowlabs.api.routes_instagram_link import client_callback
 from glowlabs.api.schemas import InstagramAccountChoice
-from glowlabs.api.schemas_out import (
+from glowlabs.api.schemas_instagram import (
     InstagramAuthorization,
     InstagramConnectionOut,
     InstagramMediaList,
@@ -38,10 +38,10 @@ from glowlabs.api.schemas_out import (
 from glowlabs.db.engine import set_context
 from glowlabs.domain import instagram_sync
 from glowlabs.domain.permissions import role_can
+from glowlabs.instagram.grants import store_grant
 from glowlabs.integrations.meta.api import PERMISSION_BASIC, MetaApi, MetaError
-from glowlabs.integrations.meta.crypto import encrypt_token
-from glowlabs.integrations.meta.mock import SCENARIOS, get_meta
-from glowlabs.jobs.queue import audit, submit_job
+from glowlabs.integrations.meta.mock import LABELS, SCENARIOS, get_meta
+from glowlabs.jobs.queue import audit, request_cancel, submit_job
 from glowlabs.security import new_token, token_digest
 
 router = APIRouter(prefix="/api/v1/orgs/{org_id}/brands/{brand_id}/instagram", tags=["instagram"])
@@ -51,7 +51,7 @@ STATE_TTL_MINUTES = 10
 _COLUMNS = (
     "id, organization_id, brand_id, status, source, ig_user_id, username, candidates, scopes,"
     " token_expires_at, token_expiry_known, profile, connected_at, disconnected_at,"
-    " last_synced_at, last_sync_job_id, last_error, updated_at"
+    " last_synced_at, last_sync_job_id, last_error, updated_at, connected_via_invitation"
 )
 # Outcomes the callback reports to the brand page, in its address.
 CALLBACK_OUTCOMES = (
@@ -79,7 +79,7 @@ def _view(request: Request, row: Any | None, brand_id: UUID) -> dict[str, Any]:
         "read_only": True, "ig_user_id": None, "username": None, "candidates": [], "scopes": [],
         "insights_permission": False, "token_expires_at": None, "token_expiry_known": False,
         "profile": None, "connected_at": None, "disconnected_at": None, "last_synced_at": None,
-        "last_sync_job_id": None, "last_error": None, "source": None,
+        "last_sync_job_id": None, "last_error": None, "source": None, "connected_via_invitation": False,
     }
     if row is None:
         return base
@@ -87,6 +87,7 @@ def _view(request: Request, row: Any | None, brand_id: UUID) -> dict[str, Any]:
     return {
         **base, **{k: data[k] for k in base if k in data},
         "insights_permission": "instagram_manage_insights" in (data["scopes"] or []),
+        "connected_via_invitation": data.get("connected_via_invitation") is not None,
     }
 
 
@@ -189,16 +190,21 @@ def start_sync(brand_id: UUID, request: Request, response: Response,
 
 
 @router.get("/media", response_model=InstagramMediaList)
-def list_media(brand_id: UUID, ctx: OrgContext = Depends(require_org)) -> dict:
+def list_media(brand_id: UUID, ctx: OrgContext = Depends(require_org),
+               limit: int = Query(instagram_sync.MEDIA_LIMIT, ge=1, le=100),
+               offset: int = Query(0, ge=0)) -> dict:
     ctx.require("instagram:read")
     _require_brand(ctx, brand_id)
     rows = ctx.conn.execute(
         text("SELECT id, ig_media_id, caption, media_type, media_product_type, permalink, posted_at,"
              " metrics, unavailable, source, synced_at FROM instagram_media WHERE brand_id = :brand"
-             " ORDER BY posted_at DESC NULLS LAST, ig_media_id LIMIT :limit"),
-        {"brand": brand_id, "limit": instagram_sync.MEDIA_LIMIT},
+             " ORDER BY posted_at DESC NULLS LAST, ig_media_id LIMIT :limit OFFSET :offset"),
+        {"brand": brand_id, "limit": limit, "offset": offset},
     ).mappings().all()
-    return {"items": [dict(r) for r in rows]}
+    total = ctx.conn.execute(
+        text("SELECT count(*) FROM instagram_media WHERE brand_id = :brand"), {"brand": brand_id}
+    ).scalar_one()
+    return {"items": [dict(r) for r in rows], "total": total}
 
 
 @router.post("/disconnect", response_model=InstagramConnectionOut)
@@ -216,13 +222,33 @@ def disconnect(brand_id: UUID, request: Request, ctx: OrgContext = Depends(requi
     ).first()
     if row is None:
         raise ApiError(409, "instagram_not_connected", "There is no connection to remove.")
+    # An import still running stops; its rows and media go with the rest.
+    for job_id in ctx.conn.execute(
+        text("SELECT job_id FROM instagram_imports WHERE connection_id = :id AND job_id IS NOT NULL"
+             " AND status IN ('queued', 'running', 'waiting')"), {"id": row.id},
+    ).scalars().all():
+        request_cancel(ctx.conn, job_id=job_id, user_id=ctx.user_id, actor_label=ctx.email)
     removed = ctx.conn.execute(
         text("DELETE FROM instagram_media WHERE connection_id = :id"), {"id": row.id}
+    ).rowcount
+    imports = ctx.conn.execute(
+        text("DELETE FROM instagram_imports WHERE connection_id = :id"), {"id": row.id}
+    ).rowcount
+    ctx.conn.execute(
+        text("UPDATE instagram_invitation_states s SET consumed_at = now(), outcome = 'link_revoked'"
+             " FROM instagram_invitations i WHERE s.invitation_id = i.id AND s.consumed_at IS NULL"
+             " AND i.brand_id = :brand AND i.revoked_at IS NULL AND i.used_at IS NULL"),
+        {"brand": brand_id},
+    )
+    revoked = ctx.conn.execute(
+        text("UPDATE instagram_invitations SET revoked_at = now(), revoked_by = :uid"
+             " WHERE brand_id = :brand AND revoked_at IS NULL AND used_at IS NULL AND expires_at > now()"),
+        {"uid": ctx.user_id, "brand": brand_id},
     ).rowcount
     _audit(ctx.conn, org_id=ctx.org_id, user_id=ctx.user_id, email=ctx.email,
            action="instagram.disconnected", connection_id=row.id,
            data={"brand_id": str(brand_id), "source": row.source, "media_deleted": removed,
-                 "revoked_at_meta": False})
+                 "imports_deleted": imports, "invitations_revoked": revoked, "revoked_at_meta": False})
     return _view(request, _connection(ctx.conn, brand_id), brand_id)
 
 
@@ -241,7 +267,12 @@ def oauth_callback(
     error: str | None = None,
 ) -> Response:
     """Where Meta (or the mock) sends the browser back. Always answers with a
-    redirect to GlowLabs' own pages; the outcome is one word in the address."""
+    redirect to GlowLabs' own pages; the outcome is one word in the address.
+    A state started from a client connection link takes the client path,
+    which never uses a member session (even when the browser has one)."""
+    client = client_callback(request, conn, state=state, code=code, error=error)
+    if client is not None:
+        return client
     try:
         auth = require_session(request, conn, None)
     except ApiError:
@@ -297,50 +328,9 @@ def oauth_callback(
         note("instagram.connection_failed", None, {"reason": "no_account"})
         return _back(request, "no_account", brand_id)
 
-    single = accounts[0] if len(accounts) == 1 else None
-    settings = request.app.state.settings
-    values = {
-        "org": org_id, "brand": brand_id,
-        "status": "connected" if single else "needs_account_choice", "source": meta.name,
-        "ig": single["id"] if single else None,
-        "username": (single["username"] or single["id"]) if single else None,
-        "candidates": json.dumps([] if single else accounts),
-        "business": grant.client_business_id, "scopes": json.dumps(list(grant.scopes)),
-        "token": encrypt_token(settings.meta_token_key, grant.access_token,
-                               org_id=org_id, brand_id=brand_id),
-        "expires": grant.expires_at, "expiry_known": grant.expiry_known, "uid": auth.user_id,
-    }
-    # Two statements, not one upsert: ``ON CONFLICT DO UPDATE`` would need to
-    # read the token column, which this database role may not.
-    connection_id = conn.execute(
-        text(
-            "INSERT INTO instagram_connections (organization_id, brand_id, status, source, ig_user_id,"
-            " username, candidates, client_business_id, scopes, token_ciphertext, token_expires_at,"
-            " token_expiry_known, connected_by, connected_at)"
-            " VALUES (:org, :brand, :status, :source, :ig, :username, CAST(:candidates AS jsonb),"
-            " :business, CAST(:scopes AS jsonb), :token,"
-            " to_timestamp(CAST(:expires AS double precision)), :expiry_known, :uid, now())"
-            " ON CONFLICT (organization_id, brand_id) DO NOTHING RETURNING id"
-        ),
-        values,
-    ).scalar()
-    if connection_id is None:
-        connection_id = conn.execute(
-            text(
-                "UPDATE instagram_connections SET status = :status, source = :source, ig_user_id = :ig,"
-                " username = :username, candidates = CAST(:candidates AS jsonb),"
-                " client_business_id = :business, scopes = CAST(:scopes AS jsonb),"
-                " token_ciphertext = :token,"
-                " token_expires_at = to_timestamp(CAST(:expires AS double precision)),"
-                " token_expiry_known = :expiry_known, connected_by = :uid, connected_at = now(),"
-                " disconnected_at = NULL, profile = NULL, last_synced_at = NULL,"
-                " last_sync_job_id = NULL, last_error = NULL, updated_at = now()"
-                " WHERE organization_id = :org AND brand_id = :brand RETURNING id"
-            ),
-            values,
-        ).scalar_one()
-    # A new authorization replaces what an earlier one had read.
-    conn.execute(text("DELETE FROM instagram_media WHERE connection_id = :id"), {"id": connection_id})
+    connection_id, single, _removed = store_grant(
+        conn, token_key=request.app.state.settings.meta_token_key, source=meta.name, org_id=org_id,
+        brand_id=brand_id, grant=grant, accounts=accounts, connected_by=auth.user_id, via_invitation=None)
     if single:
         note("instagram.connected", connection_id,
              {"ig_user_id": single["id"], "scopes": list(grant.scopes), "read_only": True})
@@ -363,14 +353,7 @@ def mock_dialog(request: Request, state: str = "") -> Response:
         return (f'<p><a id="{element_id}" href="{html.escape(callback + "?" + query, quote=True)}">'
                 f"{html.escape(label)}</a></p>")
 
-    labels = {
-        "ok": "Allow (one account, profile, media and insights)",
-        "basic": "Allow without insights",
-        "two": "Allow two accounts",
-        "none": "Allow, but no Instagram account is assigned",
-        "revoked": "Allow, then behave as if access was removed afterwards",
-    }
-    links = "".join(link(labels[name], {"code": f"mock-code-{name}"}, f"mock-allow-{name}")
+    links = "".join(link(LABELS[name], {"code": f"mock-code-{name}"}, f"mock-allow-{name}")
                     for name in SCENARIOS)
     links += link("Deny", {"error": "access_denied", "error_reason": "user_denied"}, "mock-deny")
     return HTMLResponse(

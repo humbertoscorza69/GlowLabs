@@ -28,8 +28,9 @@ from glowlabs.config import Settings, get_settings
 from glowlabs.db.engine import make_engine, tenant_tx
 from glowlabs.budgets import service as budgets
 from glowlabs.conversations import effects as conversation_effects
-from glowlabs.domain import brief, conversation, instagram_sync, summary
+from glowlabs.domain import brief, conversation, instagram_history, instagram_sync, summary
 from glowlabs.instagram import store as instagram_store
+from glowlabs.worker import history_worker
 from glowlabs.domain.snapshot import SCHEMA_VERSION
 from glowlabs.jobs import queue
 from glowlabs.jobs.queue import Claim, StaleLeaseError, Usage
@@ -226,6 +227,14 @@ class Worker:
                     instagram_store.record_failure(
                         conn, org_id=claim.organization_id, job_id=claim.job_id, error_code=exc.code)
                 return
+        sink: history_worker.PageSink | None = None
+        if kind == instagram_history.KIND:
+            prepared = history_worker.prepare(self.engine, self.settings, claim, job_input)
+            if prepared is None:
+                return
+            task.update(meta=prepared.meta, history=prepared.history)
+            sink = history_worker.PageSink(self.engine, claim, ig_user_id=prepared.meta["ig_user_id"],
+                                           remaining=prepared.history["remaining"])
 
         stop: dict[str, str | None] = {"reason": None}
         heartbeat_done = threading.Event()
@@ -248,17 +257,22 @@ class Worker:
             except SQLAlchemyError:
                 pass  # progress is best-effort; the heartbeat decides ownership
 
+        timeout = (self.settings.instagram_history_attempt_timeout_seconds if sink is not None
+                   else self.settings.job_attempt_timeout_seconds)
         try:
             outcome = run_handler(
                 self.handler_command,
                 task,
-                timeout_seconds=self.settings.job_attempt_timeout_seconds,
+                timeout_seconds=timeout,
                 stop_reason=stop_reason,
                 on_progress=on_progress,
+                on_message=(lambda message: sink.on_message(message, stop)) if sink is not None else None,
             )
         finally:
             heartbeat_done.set()
             heartbeat.join(timeout=self.heartbeat_interval + 5)
+        if sink is not None:
+            outcome = sink.settle(outcome)
 
         self._commit(claim, outcome, kind, base)
 
@@ -315,10 +329,13 @@ class Worker:
             # Another owner has the job (or ownership cannot be proven).
             raise StaleLeaseError()
 
+        history = kind == instagram_history.KIND
         if outcome.kind == "cancel":
             usage.outcome = "cancelled"
             with tenant_tx(self.engine, org_id=claim.organization_id) as conn:
                 queue.finish_cancelled(conn, claim, usage, process_info)
+                if history:
+                    history_worker.record_end(conn, claim, "cancelled", None)
             return
 
         if outcome.kind == "result":
@@ -345,6 +362,11 @@ class Worker:
                                 conn, org_id=claim.organization_id, job_id=claim.job_id,
                                 result=outcome.result,
                             )
+                        elif history:
+                            history_worker.history_store.finish(
+                                conn, org_id=claim.organization_id, job_id=claim.job_id,
+                                result=outcome.result,
+                            )
                     return
                 except StaleLeaseError:
                     # Either ownership is gone, or cancellation arrived just
@@ -356,6 +378,8 @@ class Worker:
                             conn, claim, usage,
                             {**process_info, "reason": "cancel_requested_before_commit"},
                         )
+                        if history:
+                            history_worker.record_end(conn, claim, "cancelled", None)
                     return
                 except LookupError:
                     # The result names records this job does not own. The
@@ -390,6 +414,8 @@ class Worker:
                     conn, org_id=claim.organization_id, job_id=claim.job_id,
                     error_code=str(error.get("code")),
                 )
+            if history:
+                history_worker.record_end(conn, claim, status, str(error.get("code")))
         logger.info("job %s attempt %s -> %s (%s)", claim.job_id, claim.attempt, status, error["code"])
 
     @staticmethod
@@ -405,6 +431,8 @@ class Worker:
             return conversation.result_problem(result)
         if kind == instagram_sync.KIND:
             return instagram_sync.result_problem(result)
+        if kind == instagram_history.KIND:
+            return instagram_history.result_problem(result)
         if result.get("schema_version") != SCHEMA_VERSION:
             return "unexpected_schema_version"
         for key in ("brand", "validation", "completeness", "profile_hash"):

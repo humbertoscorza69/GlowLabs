@@ -59,12 +59,16 @@ class MetaError(Exception):
     """A failed call. ``code`` is GlowLabs' own stable name for the failure."""
 
     def __init__(self, code: str, *, retryable: bool = False, meta_code: int | None = None,
-                 meta_subcode: int | None = None) -> None:
+                 meta_subcode: int | None = None, retry_after_seconds: float | None = None) -> None:
         super().__init__(code)
         self.code = code
         self.retryable = retryable
         self.meta_code = meta_code
         self.meta_subcode = meta_subcode
+        # The minimum wait the provider asked for, when it said. The live
+        # client does not read Meta's rate-limit headers yet, so it is always
+        # None there (documented gap); the mock sets it.
+        self.retry_after_seconds = retry_after_seconds
 
 
 @dataclass(frozen=True)
@@ -78,6 +82,15 @@ class TokenGrant:
     client_business_id: str | None
 
 
+@dataclass(frozen=True)
+class MediaPage:
+    """One page of ``GET /{ig-user}/media``, newest first. ``next_cursor`` is
+    set only when the provider says there is a next page."""
+
+    items: list[dict[str, Any]]
+    next_cursor: str | None
+
+
 class MetaApi(Protocol):
     name: str
 
@@ -86,19 +99,22 @@ class MetaApi(Protocol):
     def list_accounts(self, token: str) -> list[dict[str, str]]: ...
     def get_profile(self, token: str, ig_user_id: str) -> dict[str, Any]: ...
     def list_media(self, token: str, ig_user_id: str, limit: int) -> list[dict[str, Any]]: ...
+    def list_media_page(self, token: str, ig_user_id: str, *, limit: int, after: str | None = None,
+                        until: int | None = None) -> MediaPage: ...
     def media_insights(self, token: str, media_id: str, metrics: tuple[str, ...]) -> dict[str, Any]: ...
 
 
 def classify_error(status: int, body: Any) -> MetaError:
-    """Map a Graph API error to a stable code. Code 190 means the token is no
-    longer usable (expired, revoked, app removed): the connection must be
-    authorized again; retrying cannot help."""
+    """Map a Graph API error to a stable code. Codes 190 and 102 mean the token
+    is no longer usable (expired, revoked, app removed, session invalid): the
+    connection must be authorized again; retrying cannot help. 80001 and
+    80002 are the Instagram/Pages business-use-case rate limits."""
     error = body.get("error") if isinstance(body, dict) else None
     code = error.get("code") if isinstance(error, dict) else None
     subcode = error.get("error_subcode") if isinstance(error, dict) else None
-    if code == 190:
+    if code in (190, 102):
         return MetaError("meta_token_invalid", meta_code=code, meta_subcode=subcode)
-    if code in (4, 17, 32, 613, 80002) or status == 429:
+    if code in (4, 17, 32, 613, 80001, 80002) or status == 429:
         return MetaError("meta_rate_limited", retryable=True, meta_code=code, meta_subcode=subcode)
     if code == 10 or (isinstance(code, int) and 200 <= code <= 299):
         return MetaError("meta_permission_missing", meta_code=code, meta_subcode=subcode)
@@ -193,6 +209,25 @@ class LiveMeta:
             "fields": ",".join(MEDIA_FIELDS), "limit": str(limit), "access_token": token,
         })
         return [row for row in body.get("data") or [] if isinstance(row, dict)][:limit]
+
+    def list_media_page(self, token: str, ig_user_id: str, *, limit: int, after: str | None = None,
+                        until: int | None = None) -> MediaPage:
+        """One page, newest first. Inside one run the caller follows ``after``;
+        a new run starts from ``until`` (Unix seconds) because Meta documents
+        that stored cursors stop working once media is added or deleted."""
+        params = {"fields": ",".join(MEDIA_FIELDS), "limit": str(limit), "access_token": token}
+        if after:
+            params["after"] = after
+        elif until is not None:
+            params["until"] = str(int(until))
+        body = self._get(urllib.parse.quote(ig_user_id, safe="") + "/media", params)
+        items = [row for row in body.get("data") or [] if isinstance(row, dict)][:limit]
+        paging = body.get("paging") if isinstance(body.get("paging"), dict) else {}
+        cursors = paging.get("cursors") if isinstance(paging.get("cursors"), dict) else {}
+        cursor = cursors.get("after")
+        # A cursor without ``paging.next`` does not mean another page exists.
+        has_next = bool(paging.get("next")) and isinstance(cursor, str) and 0 < len(cursor) <= 2000
+        return MediaPage(items=items, next_cursor=cursor if has_next else None)
 
     def media_insights(self, token: str, media_id: str, metrics: tuple[str, ...]) -> dict[str, Any]:
         body = self._get(urllib.parse.quote(media_id, safe="") + "/insights",
