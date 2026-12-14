@@ -1,5 +1,32 @@
 # Backlog ejecutable
 
+## Read-only Instagram connection (Unified Login, mocked Meta) — 2026-12-14, session 01 (Claude Code): REVIEW, awaiting independent review
+
+Evidence and demo path: [docs/sessions/2026-12-14-01.md](docs/sessions/2026-12-14-01.md).
+Description, verified and unverified Meta facts, remaining setup: [docs/instagram.md](docs/instagram.md).
+Next packages: [docs/proposals/work-packages-2026-12-14.md](docs/proposals/work-packages-2026-12-14.md).
+Nothing is accepted. Never run against Meta. VS-01 remains open; its items are unchanged.
+
+| ID | Status | Done in this session | Pending |
+| --- | --- | --- | --- |
+| IG-01 read-only connection | REVIEW (mock only) | "Connect Instagram" on the brand page. Unified Login authorization, single-use state bound to member, organization and brand, callback, token encrypted (AES-256-GCM) and unreadable by the API's database role, account choice, status, local disconnect. Permissions `instagram:read`, `instagram:sync`, `instagram:connect`. Migration `0015`. ADR-029 | Independent review. Live test (IG-03) |
+| IG-02 read-only sync | REVIEW (mock only) | Job kind `instagram_sync`, contract `instagram_sync.v1`: profile and 25 most recent posts; each metric is a value or `null` with a reason, never zero. A rejected token fails once, deletes the token, asks to authorize again. `scripts\demo_instagram.py` in `scripts\demo.ps1` | Independent review. Stories, account insights, history, scheduled sync: not built |
+| IG-03 first live read | BLOCKED, owner | Exact callback path, minimum permissions and dashboard steps written in docs/instagram.md | (1) Meta app has no compatible Unified Login configuration ("No compatible configurations found"). (2) GlowLabs has no HTTPS address for `…/api/v1/meta/oauth/callback`; exposure is a separate authorization. (3) Tester role for the professional account. (4) Operator types app id, secret, configuration id and token key into `.env`. (5) Application database is at `0008`; needs `0015`. (6) Eight points Meta's pages did not settle, to observe in that test |
+| IG-04 before accounts outside the app's roles | NOT STARTED | Nothing | Advanced access per permission (app review), business verification accepted, live mode, data-deletion and deauthorization callbacks, privacy policy text |
+| WP-1 comments → inbox → lead/handoff | PREPARED, not started | Package written: reuse, verified Meta rules, committed and deduplicated send intents, uncertain delivery never resent, sending disabled | Owner authorization per slice; `instagram_manage_comments`; webhooks need HTTPS, live mode, advanced access |
+| WP-2 publishing | PREPARED, not started | Job defined from approved video version to verified publication; never repeats `media_publish` blindly | No video-version or approval entity yet; `instagram_content_publish`; owner go-ahead for a live write |
+| WP-3 research and editing | PREPARED, not run | `apify/instagram-reel-scraper` documented (fields, price, cost cap, terms), not run. Windows CPU test written, not run (nothing installed). Vedit `bffaf134` and the two supplied skills inventoried by reading; reusable pieces recorded | Owner decisions: Instagram's terms on automated collection; licence of the supplied skills ("not resellable"); authorization to install `faster-whisper`; partner's editing skill review still first |
+| F1-02 | REVIEW | Schema head is now `0015` | Owner authorization; application databases are at `0008` |
+| F1-07 | BLOCKED (partial) | Nothing new | Real Safari, clean machine, second machine, reboot: NOT RUN |
+
+Checks: backend **818 passed**; web typecheck clean, **47** unit tests;
+contract regenerated; **90** browser tests (Edge and Chrome) on the isolated
+stack with the Meta stand-in; migration `0015` from `0014`, from an empty
+database, and its downgrade policy; whole demo passed.
+NOT RUN: anything against Meta, Apify, or any provider; the Windows CPU
+transcript test; the editing comparison; Docker Compose; Safari; clean
+machine; second machine; reboot; application database upgrade.
+
 ## Offline conversation workflow (comment → reply intent → lead → handoff) — 2026-12-05, session 01 (Claude Code): REVIEW, awaiting independent review
 
 Evidence and demo path: [docs/sessions/2026-12-05-01.md](docs/sessions/2026-12-05-01.md).

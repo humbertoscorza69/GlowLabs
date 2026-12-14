@@ -516,3 +516,46 @@ ZernFlow where it works and OpenReply as a reference.
 
 Reversible: additive migration with a guarded downgrade; the slice is not
 referenced by any other feature.
+
+### ADR-029 — PROPOSED: read-only Instagram connection through Meta's Unified Login; the token is encrypted and unreadable by the API's database role
+
+Date: 2026-12-14. Status: PROPOSED, implemented against a stand-in for Meta,
+awaiting independent review. Never run against Meta. Description and
+remaining setup: [docs/instagram.md](docs/instagram.md).
+
+- **Login product.** Unified Login (Facebook Login for Business with a
+  configuration that has Instagram assets), as the owner found in the live
+  Meta app. The older Instagram Login and the Page-based Facebook Login
+  flows, scopes and token exchange are not implemented.
+- **Read-only by construction.** The Meta boundary
+  (`glowlabs/integrations/meta`) has no method that writes. Permissions
+  asked of the owner: `instagram_basic`, optionally
+  `instagram_manage_insights`. Publishing, comments, messaging and ads are
+  separate packages with their own permissions and job kinds.
+- **State.** Random, stored only as SHA-256, single-use, ten minutes, bound
+  to the member, the organization and the brand. Its row is visible only to
+  the member who created it (row-level security by user), so the callback
+  can find it before it knows the organization, and nobody else can use it.
+- **Credential.** AES-256-GCM with a key from the operator's configuration,
+  bound to organization and brand. `glowlabs_app` has no `SELECT` on the
+  token column; only the worker's role does. The worker decrypts and hands
+  the token to the handler on standard input. Consequence: the API cannot
+  upsert the row in one statement (`ON CONFLICT DO UPDATE` reads the
+  column); it inserts, then updates.
+- **Unavailable is not zero.** Every metric is a value Meta returned or
+  `null` with a stated reason; the result contract and the worker enforce it.
+- **Revoked access.** Meta's error 190 fails the job once, deletes the
+  stored token and puts the connection in `reauthorization_required`.
+- **Disconnect is local.** No revocation call is documented for this kind
+  of token; the page tells the business where to remove the app at Meta.
+- **Modes.** `GLOWLABS_META_MODE` unset (refuse), `mock` (built-in stand-in,
+  labelled, invented data) or `live`. A connection made in one mode is never
+  read through the other.
+- **New dependency.** `cryptography` 46 (Apache-2.0 / BSD-3-Clause).
+- **Open.** Eight points Meta's pages did not settle are listed in
+  docs/instagram.md and must be observed in the first live test. No
+  deauthorization or data-deletion callback yet. No HTTPS address exists
+  for the callback: that is a separate decision about exposure.
+
+Reversible: additive migration `0015` with a guarded downgrade; with the
+mode unset the feature refuses to connect and nothing else depends on it.

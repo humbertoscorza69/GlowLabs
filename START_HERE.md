@@ -1,5 +1,34 @@
 # Inicio de sesión Codex
 
+## Current state — 2026-12-14, session 01 (Claude Code)
+
+Read [docs/sessions/2026-12-14-01.md](docs/sessions/2026-12-14-01.md); it
+starts with a demo path.
+
+- **New, awaiting independent review (not accepted):** the read-only
+  Instagram connection of a brand, through Meta's Unified Login, and a
+  read-only sync of profile and recent posts. Built and tested against a
+  stand-in for Meta only; **never run against Meta**.
+  [docs/instagram.md](docs/instagram.md), ADR-029.
+- **Blocked on the owner for the first live read:** a compatible Unified
+  Login configuration in the Meta app, an HTTPS address for the callback
+  `/api/v1/meta/oauth/callback`, the tester role, the values in `.env`, and
+  the application database upgrade. Exact steps: docs/instagram.md, "Setup
+  that remains".
+- **Prepared, not started:** comments → inbox, publishing, research and
+  editing: [docs/proposals/work-packages-2026-12-14.md](docs/proposals/work-packages-2026-12-14.md).
+  Each needs its own authorization. Three owner decisions are named there.
+- Schema head is **`0015`** (`meta_oauth_states`, `instagram_connections`,
+  `instagram_media`, job kind `instagram_sync`). Application databases are
+  still at `0008`; not touched.
+- New settings (`GLOWLABS_META_*`, in `.env.example`); `.env` not touched.
+  New dependency `cryptography`. With `GLOWLABS_META_MODE` unset, connecting
+  is refused.
+- Checks: backend 818 passed; web 47 unit tests; 90 browser tests; whole
+  demo passed. NOT RUN: anything against Meta or any provider, Safari,
+  clean machine, second machine, reboot, Docker Compose.
+- VS-01 remains open. Nothing was sent, published, paid for or exposed.
+
 ## Current state — 2026-12-05, session 01 (Claude Code)
 
 Read [docs/sessions/2026-12-05-01.md](docs/sessions/2026-12-05-01.md); it
