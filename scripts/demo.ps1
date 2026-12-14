@@ -30,6 +30,11 @@ $database = 'glowlabs_demo'
 $storage  = Join-Path $RunDir 'demo-storage'
 # The deterministic fake provider is switched on for this disposable stack only.
 $overrides = "GLOWLABS_DB_NAME=$database;GLOWLABS_STORAGE_ROOT=$storage;GLOWLABS_SNAPSHOT_STEP_DELAY_MS=0;GLOWLABS_AI_PROVIDER=fake"
+# The built-in stand-in for Meta is switched on for this disposable stack only,
+# with a token key that exists for this run and is written nowhere.
+$metaKeyBytes = New-Object byte[] 32
+[System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($metaKeyBytes)
+$overrides += ";GLOWLABS_META_MODE=mock;GLOWLABS_META_TOKEN_KEY=$([Convert]::ToBase64String($metaKeyBytes))"
 if ($Engine) { $overrides += ";GLOWLABS_DB_ENGINE=$Engine" }
 # Keep overrides the caller already set (for example another database port).
 $callerOverrides = $env:GLOWLABS_TEST_OVERRIDES
@@ -73,6 +78,9 @@ try {
     Write-Host ''
     Write-Host '== Offline conversation workflow: synthetic comments, simulated replies =='
     Invoke-Native $VenvPython @((Join-Path $PSScriptRoot 'demo_conversation.py'))
+    Write-Host ''
+    Write-Host '== Read-only Instagram connection: mock authorization, sync, revoked access =='
+    Invoke-Native $VenvPython @((Join-Path $PSScriptRoot 'demo_instagram.py'))
     $passed = $true
 } finally {
     if ($started -and $KeepRunning -and $passed) {

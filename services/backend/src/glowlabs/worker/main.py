@@ -28,7 +28,8 @@ from glowlabs.config import Settings, get_settings
 from glowlabs.db.engine import make_engine, tenant_tx
 from glowlabs.budgets import service as budgets
 from glowlabs.conversations import effects as conversation_effects
-from glowlabs.domain import brief, conversation, summary
+from glowlabs.domain import brief, conversation, instagram_sync, summary
+from glowlabs.instagram import store as instagram_store
 from glowlabs.domain.snapshot import SCHEMA_VERSION
 from glowlabs.jobs import queue
 from glowlabs.jobs.queue import Claim, StaleLeaseError, Usage
@@ -207,6 +208,24 @@ class Worker:
             task.update(attempt=claim.attempt, provider=provider, input=job_input)
         elif kind == conversation.KIND:
             task.update(input=job_input)
+        elif kind == instagram_sync.KIND:
+            try:
+                with tenant_tx(self.engine, org_id=claim.organization_id) as conn:
+                    # Decrypted here, handed to the handler on its standard
+                    # input, and kept nowhere else.
+                    task.update(meta=instagram_store.load_for_sync(
+                        conn, job_input=job_input, settings=self.settings))
+            except instagram_store.NotSyncable as exc:
+                with tenant_tx(self.engine, org_id=claim.organization_id) as conn:
+                    queue.fail_attempt(
+                        conn, claim, error={"code": exc.code, "retryable": False},
+                        retryable=False, retry_delay_seconds=0,
+                        usage=Usage(outcome="failed", duration_ms=0,
+                                    resources_null_reason="handler_not_started"),
+                    )
+                    instagram_store.record_failure(
+                        conn, org_id=claim.organization_id, job_id=claim.job_id, error_code=exc.code)
+                return
 
         stop: dict[str, str | None] = {"reason": None}
         heartbeat_done = threading.Event()
@@ -321,6 +340,11 @@ class Worker:
                                 conn, org_id=claim.organization_id, job_id=claim.job_id,
                                 result=outcome.result,
                             )
+                        elif kind == instagram_sync.KIND:
+                            instagram_store.apply_sync(
+                                conn, org_id=claim.organization_id, job_id=claim.job_id,
+                                result=outcome.result,
+                            )
                     return
                 except StaleLeaseError:
                     # Either ownership is gone, or cancellation arrived just
@@ -361,6 +385,11 @@ class Worker:
                 retry_delay_seconds=delay,
                 usage=usage,
             )
+            if kind == instagram_sync.KIND and status in ("failed", "dead_letter"):
+                instagram_store.record_failure(
+                    conn, org_id=claim.organization_id, job_id=claim.job_id,
+                    error_code=str(error.get("code")),
+                )
         logger.info("job %s attempt %s -> %s (%s)", claim.job_id, claim.attempt, status, error["code"])
 
     @staticmethod
@@ -374,6 +403,8 @@ class Worker:
             return brief.result_problem(result)
         if kind == conversation.KIND:
             return conversation.result_problem(result)
+        if kind == instagram_sync.KIND:
+            return instagram_sync.result_problem(result)
         if result.get("schema_version") != SCHEMA_VERSION:
             return "unexpected_schema_version"
         for key in ("brand", "validation", "completeness", "profile_hash"):

@@ -19,6 +19,11 @@ PERMISSIONS: dict[str, frozenset[str]] = {
     # creates records, so it needs a writing role.
     "conversation:read": frozenset({"owner", "admin", "editor", "reviewer"}),
     "conversation:simulate": frozenset({"owner", "admin", "editor"}),
+    # Instagram connection. Connecting and disconnecting handle a credential;
+    # a sync only reads.
+    "instagram:read": frozenset(ROLES),
+    "instagram:sync": frozenset({"owner", "admin", "editor"}),
+    "instagram:connect": frozenset({"owner", "admin"}),
     "audit:read": frozenset({"owner", "admin"}),
     "usage:read": frozenset({"owner", "admin"}),
     "budget:read": frozenset({"owner", "admin"}),

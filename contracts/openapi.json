@@ -2050,6 +2050,441 @@
         "title": "Health",
         "type": "object"
       },
+      "InstagramAccountCandidate": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "username"
+        ],
+        "title": "InstagramAccountCandidate",
+        "type": "object"
+      },
+      "InstagramAccountChoice": {
+        "additionalProperties": false,
+        "properties": {
+          "ig_user_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[0-9]+$",
+            "title": "Ig User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ig_user_id"
+        ],
+        "title": "InstagramAccountChoice",
+        "type": "object"
+      },
+      "InstagramAuthorization": {
+        "properties": {
+          "authorization_url": {
+            "title": "Authorization Url",
+            "type": "string"
+          },
+          "expires_in_seconds": {
+            "title": "Expires In Seconds",
+            "type": "integer"
+          },
+          "mode": {
+            "enum": [
+              "mock",
+              "live"
+            ],
+            "title": "Mode",
+            "type": "string"
+          }
+        },
+        "required": [
+          "authorization_url",
+          "mode",
+          "expires_in_seconds"
+        ],
+        "title": "InstagramAuthorization",
+        "type": "object"
+      },
+      "InstagramConnectionOut": {
+        "description": "Never contains a token.",
+        "properties": {
+          "brand_id": {
+            "format": "uuid",
+            "title": "Brand Id",
+            "type": "string"
+          },
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/InstagramAccountCandidate"
+            },
+            "title": "Candidates",
+            "type": "array"
+          },
+          "connected_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connected At"
+          },
+          "disconnected_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Disconnected At"
+          },
+          "ig_user_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ig User Id"
+          },
+          "insights_permission": {
+            "title": "Insights Permission",
+            "type": "boolean"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error"
+          },
+          "last_sync_job_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Sync Job Id"
+          },
+          "last_synced_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Synced At"
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "mock",
+                  "live"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mode"
+          },
+          "profile": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile"
+          },
+          "read_only": {
+            "const": true,
+            "title": "Read Only",
+            "type": "boolean"
+          },
+          "scopes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Scopes",
+            "type": "array"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "enum": [
+                  "mock",
+                  "live"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "status": {
+            "enum": [
+              "not_connected",
+              "needs_account_choice",
+              "connected",
+              "reauthorization_required",
+              "disconnected"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "token_expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token Expires At"
+          },
+          "token_expiry_known": {
+            "title": "Token Expiry Known",
+            "type": "boolean"
+          },
+          "username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Username"
+          }
+        },
+        "required": [
+          "brand_id",
+          "mode",
+          "status",
+          "source",
+          "read_only",
+          "ig_user_id",
+          "username",
+          "candidates",
+          "scopes",
+          "insights_permission",
+          "token_expires_at",
+          "token_expiry_known",
+          "profile",
+          "connected_at",
+          "disconnected_at",
+          "last_synced_at",
+          "last_sync_job_id",
+          "last_error"
+        ],
+        "title": "InstagramConnectionOut",
+        "type": "object"
+      },
+      "InstagramMediaList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/InstagramMediaOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "InstagramMediaList",
+        "type": "object"
+      },
+      "InstagramMediaOut": {
+        "properties": {
+          "caption": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Caption"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "ig_media_id": {
+            "title": "Ig Media Id",
+            "type": "string"
+          },
+          "media_product_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Media Product Type"
+          },
+          "media_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Media Type"
+          },
+          "metrics": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Metrics",
+            "type": "object"
+          },
+          "permalink": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Permalink"
+          },
+          "posted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Posted At"
+          },
+          "source": {
+            "enum": [
+              "mock",
+              "live"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "synced_at": {
+            "format": "date-time",
+            "title": "Synced At",
+            "type": "string"
+          },
+          "unavailable": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Unavailable",
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "ig_media_id",
+          "caption",
+          "media_type",
+          "media_product_type",
+          "permalink",
+          "posted_at",
+          "metrics",
+          "unavailable",
+          "source",
+          "synced_at"
+        ],
+        "title": "InstagramMediaOut",
+        "type": "object"
+      },
+      "InstagramSyncSubmitted": {
+        "properties": {
+          "already_running": {
+            "title": "Already Running",
+            "type": "boolean"
+          },
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "running",
+              "cancel_requested",
+              "retry_wait",
+              "succeeded",
+              "failed",
+              "cancelled",
+              "dead_letter"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_id",
+          "status",
+          "already_running"
+        ],
+        "title": "InstagramSyncSubmitted",
+        "type": "object"
+      },
       "InvitationAccepted": {
         "properties": {
           "ok": {
@@ -2459,7 +2894,8 @@
               "brand_snapshot",
               "structured_summary",
               "evidence_brief",
-              "conversation_flow"
+              "conversation_flow",
+              "instagram_sync"
             ],
             "title": "Kind",
             "type": "string"
@@ -2677,7 +3113,8 @@
               "brand_snapshot",
               "structured_summary",
               "evidence_brief",
-              "conversation_flow"
+              "conversation_flow",
+              "instagram_sync"
             ],
             "title": "Kind",
             "type": "string"
@@ -2876,7 +3313,8 @@
               "brand_snapshot",
               "structured_summary",
               "evidence_brief",
-              "conversation_flow"
+              "conversation_flow",
+              "instagram_sync"
             ],
             "title": "Kind",
             "type": "string"
@@ -5437,6 +5875,338 @@
         ]
       }
     },
+    "/api/v1/orgs/{org_id}/brands/{brand_id}/instagram": {
+      "get": {
+        "operationId": "get_connection_api_v1_orgs__org_id__brands__brand_id__instagram_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "brand_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Brand Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstagramConnectionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Connection",
+        "tags": [
+          "instagram"
+        ]
+      }
+    },
+    "/api/v1/orgs/{org_id}/brands/{brand_id}/instagram/connect": {
+      "post": {
+        "description": "Create a single-use state and return the address to send the browser to.",
+        "operationId": "start_connection_api_v1_orgs__org_id__brands__brand_id__instagram_connect_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "brand_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Brand Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstagramAuthorization"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Connection",
+        "tags": [
+          "instagram"
+        ]
+      }
+    },
+    "/api/v1/orgs/{org_id}/brands/{brand_id}/instagram/disconnect": {
+      "post": {
+        "description": "Delete the stored token and everything that was read. Local only: Meta\ndocuments no call that revokes this kind of token, so the business that\nauthorized the app removes it from its own connected apps (docs/instagram.md).",
+        "operationId": "disconnect_api_v1_orgs__org_id__brands__brand_id__instagram_disconnect_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "brand_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Brand Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstagramConnectionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Disconnect",
+        "tags": [
+          "instagram"
+        ]
+      }
+    },
+    "/api/v1/orgs/{org_id}/brands/{brand_id}/instagram/media": {
+      "get": {
+        "operationId": "list_media_api_v1_orgs__org_id__brands__brand_id__instagram_media_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "brand_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Brand Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstagramMediaList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Media",
+        "tags": [
+          "instagram"
+        ]
+      }
+    },
+    "/api/v1/orgs/{org_id}/brands/{brand_id}/instagram/select-account": {
+      "post": {
+        "description": "When the authorization covers several accounts: choose the brand's one.",
+        "operationId": "select_account_api_v1_orgs__org_id__brands__brand_id__instagram_select_account_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "brand_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Brand Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InstagramAccountChoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstagramConnectionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Select Account",
+        "tags": [
+          "instagram"
+        ]
+      }
+    },
+    "/api/v1/orgs/{org_id}/brands/{brand_id}/instagram/sync": {
+      "post": {
+        "description": "Queue one read of the profile and recent media. A sync that is already\nwaiting or running is returned instead of queuing another.",
+        "operationId": "start_sync_api_v1_orgs__org_id__brands__brand_id__instagram_sync_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "brand_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Brand Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstagramSyncSubmitted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Sync",
+        "tags": [
+          "instagram"
+        ]
+      }
+    },
     "/api/v1/orgs/{org_id}/budget-reservations/{reservation_id}/resolve": {
       "post": {
         "description": "A person records what really happened to a reservation whose charge is\nunknown: the actual amount, or a confirmation that nothing was charged.",
@@ -6032,7 +6802,8 @@
                     "brand_snapshot",
                     "structured_summary",
                     "evidence_brief",
-                    "conversation_flow"
+                    "conversation_flow",
+                    "instagram_sync"
                   ],
                   "type": "string"
                 },

@@ -70,6 +70,7 @@ export default function JobPage() {
   const validation = result?.result.validation;
   const completeness = result?.result.completeness;
   const summary = result?.schema_version === "structured_summary.v1" ? result.result : null;
+  const instagram = result?.schema_version === "instagram_sync.v1" ? result.result : null;
   const brief = asBrief(result?.schema_version, result?.result);
   // A failure the fake provider produced on purpose needs no action from anyone.
   const simulated = job ? isSimulatedFailure(job) : false;
@@ -159,6 +160,37 @@ export default function JobPage() {
                   <summary>{t("jobs.rawJson")}</summary>
                   <pre className="json">{JSON.stringify(result.result, null, 2)}</pre>
                 </details>
+              </>
+            )}
+            {result && instagram && (
+              <>
+                {instagram.synthetic === true && <p className="notice">{t("instagram.summarySynthetic")}</p>}
+                <dl className="facts">
+                  <dt>{t("instagram.summarySource")}</dt>
+                  <dd>
+                    {instagram.source === "mock"
+                      ? t("instagram.sourceMock")
+                      : instagram.source === "live"
+                        ? t("instagram.sourceLive")
+                        : t("common.unknown")}
+                  </dd>
+                  <dt>{t("instagram.summaryMedia")}</dt>
+                  <dd>{Array.isArray(instagram.media) ? format.number(instagram.media.length) : t("common.unknown")}</dd>
+                  <dt>{t("instagram.summaryInsights")}</dt>
+                  <dd>
+                    {typeof instagram.insights_permission === "boolean"
+                      ? t(instagram.insights_permission ? "common.yes" : "common.no")
+                      : t("common.unknown")}
+                  </dd>
+                  <dt>{t("jobs.schemaVersion")}</dt>
+                  <dd>
+                    <code>{result.schema_version}</code>
+                  </dd>
+                  <dt>{t("jobs.resultHash")}</dt>
+                  <dd>
+                    <code>{result.result_hash}</code>
+                  </dd>
+                </dl>
               </>
             )}
             {result && summary && (

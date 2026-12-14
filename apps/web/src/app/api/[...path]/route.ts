@@ -16,6 +16,10 @@
  * actually received are counted as well, so a missing or false Content-Length
  * and chunked bodies are held to the same limit. The API enforces its own
  * upload limit again. Responses are always streamed.
+ *
+ * Redirects are never followed here: the Node HTTP client does not follow
+ * them, and `location` is returned so the browser follows (the Instagram
+ * authorization callback answers 303 to this same web origin).
  */
 import http from "node:http";
 import { Readable, Transform, pipeline } from "node:stream";
@@ -43,7 +47,7 @@ const FORWARDED = [
 ];
 const RETURNED = [
   "content-type", "content-length", "content-disposition", "content-security-policy",
-  "x-content-type-options",
+  "x-content-type-options", "location",
 ];
 
 type Context = { params: Promise<{ path: string[] }> };

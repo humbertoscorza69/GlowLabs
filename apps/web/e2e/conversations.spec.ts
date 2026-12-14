@@ -47,6 +47,8 @@ test("simulate a comment, read its trace, resend it, and see a denied reply", as
   // Sending the same event again records nothing new.
   await page.goBack();
   await expect(conversations).toBeVisible();
+  // Count only once the list has loaded again.
+  await expect(conversations.locator('[data-testid="conversation-event"]', { hasText: username })).toHaveCount(1);
   const eventsBefore = await conversations.locator('[data-testid="conversation-event"]').count();
   await conversations.locator("#conversation-username").fill(username);
   await conversations.locator("#conversation-simulate").click();

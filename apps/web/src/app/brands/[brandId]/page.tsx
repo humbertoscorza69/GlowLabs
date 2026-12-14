@@ -7,6 +7,7 @@ import { AssetsSection } from "@/components/assets";
 import { BriefsSection } from "@/components/briefs";
 import { ConversationsSection } from "@/components/conversations";
 import { GoalsSection } from "@/components/goals";
+import { InstagramSection } from "@/components/instagram";
 import { ErrorMessage, StatusBadge, usePolling } from "@/components/ui";
 import { useLocale } from "@/i18n/LocaleProvider";
 import { type Brand, type Job, api, newIdempotencyKey } from "@/lib/api";
@@ -105,6 +106,10 @@ export default function BrandDetailPage() {
           {orgId && (
             <BriefsSection orgId={orgId} brandId={brandId} canSubmit={can("job:submit")}
                            goalsVersion={goalsVersion} />
+          )}
+          {orgId && (
+            <InstagramSection orgId={orgId} brandId={brandId} canRead={can("instagram:read")}
+                              canSync={can("instagram:sync")} canConnect={can("instagram:connect")} />
           )}
           {orgId && (
             <ConversationsSection orgId={orgId} brandId={brandId} canRead={can("conversation:read")}

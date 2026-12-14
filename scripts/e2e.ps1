@@ -40,6 +40,11 @@ $database = if ($Isolated) { 'glowlabs_e2e_isolated' } else { 'glowlabs_e2e' }
 $storage  = Join-Path $RunDir 'e2e-storage'
 # The deterministic fake provider is switched on for this disposable stack only.
 $overrides = "GLOWLABS_DB_NAME=$database;GLOWLABS_STORAGE_ROOT=$storage;GLOWLABS_UPLOAD_MAX_BYTES=1048576;GLOWLABS_PROXY_JSON_MAX_BYTES=65536;GLOWLABS_SNAPSHOT_STEP_DELAY_MS=0;GLOWLABS_AI_PROVIDER=fake"
+# The built-in stand-in for Meta is switched on for this disposable stack only,
+# with a token key that exists for this run and is written nowhere.
+$metaKeyBytes = New-Object byte[] 32
+[System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($metaKeyBytes)
+$overrides += ";GLOWLABS_META_MODE=mock;GLOWLABS_META_TOKEN_KEY=$([Convert]::ToBase64String($metaKeyBytes))"
 if ($Engine) { $overrides += ";GLOWLABS_DB_ENGINE=$Engine" }
 if ($Isolated) {
     $overrides += ';GLOWLABS_API_PORT=8200;GLOWLABS_WEB_PORT=3200;GLOWLABS_WEB_DIST_DIR=.next-isolated'

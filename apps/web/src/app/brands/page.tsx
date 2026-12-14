@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { ErrorMessage, Field } from "@/components/ui";
 import { useLocale } from "@/i18n/LocaleProvider";
+import { outcomeKey } from "@/lib/instagram";
 import { type Brand, api } from "@/lib/api";
 import { useSession } from "@/lib/session";
 
@@ -11,12 +13,22 @@ const OPTIONAL = ["industry", "description", "audience", "primary_locale", "webs
 
 export default function BrandsPage() {
   const { t, format } = useLocale();
+  const router = useRouter();
   const { membership, loading, me, can } = useSession();
   const orgId = membership?.organization_id;
   const [brands, setBrands] = useState<Brand[] | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [formError, setFormError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
+  // `/brands?instagram=<outcome>` after an authorization whose brand is unknown.
+  const [instagramNotice, setInstagramNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    const key = outcomeKey(new URLSearchParams(window.location.search).get("instagram"));
+    if (!key) return;
+    setInstagramNotice(key);
+    router.replace("/brands", { scroll: false });
+  }, [router]);
 
   const load = useCallback(() => {
     if (!orgId) return;
@@ -67,6 +79,11 @@ export default function BrandsPage() {
         <h1>{t("brands.title")}</h1>
         {brands && <span className="muted">{t("brands.count", { count: format.number(brands.length) })}</span>}
       </div>
+      {instagramNotice && (
+        <p id="instagram-callback-notice" className="notice" role="status">
+          <strong>{t("instagram.callbackNoticeTitle")}:</strong> {t(instagramNotice)}
+        </p>
+      )}
       <ErrorMessage error={error} />
 
       <section className="card" aria-label={t("brands.title")}>

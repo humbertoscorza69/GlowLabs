@@ -7,7 +7,7 @@ import os
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import URL
 
@@ -50,6 +50,24 @@ class Settings(BaseSettings):
     # The only accepted value is "fake" (deterministic, offline, synthetic).
     ai_provider: str | None = None
 
+    # Instagram connection through Meta (docs/instagram.md). Unset: connecting
+    # is refused. "mock": a built-in stand-in for Meta, for tests and demos;
+    # nothing leaves this machine. "live": Meta's Unified Login (Facebook
+    # Login for Business with a configuration); needs every value below.
+    meta_mode: str | None = None
+    meta_app_id: str = ""
+    meta_app_secret: str = ""
+    meta_config_id: str = ""
+    # Exactly the Redirect URL saved in the Meta login configuration.
+    meta_redirect_uri: str = ""
+    meta_graph_version: str = "v27.0"
+    # 32 random bytes, base64. Encrypts stored access tokens. Losing it means
+    # every connection must be authorized again.
+    meta_token_key: str = ""
+    # Where the browser is sent after the callback. Defaults to the first
+    # allowed origin.
+    public_base_url: str = ""
+
     # How long an invitation link stays usable (1 hour to 30 days).
     invitation_ttl_hours: int = 72
 
@@ -75,6 +93,37 @@ class Settings(BaseSettings):
         if value not in (None, "fake"):
             raise ValueError('GLOWLABS_AI_PROVIDER must be unset or "fake"')
         return value
+
+    @field_validator("meta_mode")
+    @classmethod
+    def _known_meta_mode(cls, value: str | None) -> str | None:
+        value = (value or "").strip() or None
+        if value not in (None, "mock", "live"):
+            raise ValueError('GLOWLABS_META_MODE must be unset, "mock" or "live"')
+        return value
+
+    @model_validator(mode="after")
+    def _meta_complete(self) -> "Settings":
+        if self.meta_mode is None:
+            return self
+        from glowlabs.integrations.meta.crypto import key_problem
+
+        problem = key_problem(self.meta_token_key)
+        if problem:
+            raise ValueError(f"GLOWLABS_META_TOKEN_KEY: {problem}")
+        if self.meta_mode == "live":
+            missing = [
+                name for name in ("meta_app_id", "meta_app_secret", "meta_config_id", "meta_redirect_uri")
+                if not getattr(self, name).strip()
+            ]
+            if missing:
+                raise ValueError("GLOWLABS_META_MODE=live needs " + ", ".join(
+                    "GLOWLABS_" + name.upper() for name in missing))
+            if not self.meta_redirect_uri.startswith("https://"):
+                raise ValueError("GLOWLABS_META_REDIRECT_URI must be an https:// address")
+            if not self.meta_graph_version.startswith("v"):
+                raise ValueError("GLOWLABS_META_GRAPH_VERSION must look like v27.0")
+        return self
 
     @field_validator("invitation_ttl_hours")
     @classmethod
@@ -105,6 +154,18 @@ class Settings(BaseSettings):
     @property
     def origins(self) -> list[str]:
         return [o.strip() for o in self.allowed_origins.split(",") if o.strip()]
+
+    @property
+    def web_base_url(self) -> str:
+        return (self.public_base_url.strip() or self.origins[0]).rstrip("/")
+
+    @property
+    def meta_callback_url(self) -> str:
+        """The redirect address given to Meta. Live: the configured one, as
+        registered. Mock: this installation's own callback."""
+        if self.meta_mode == "live":
+            return self.meta_redirect_uri
+        return self.web_base_url + "/api/v1/meta/oauth/callback"
 
     def db_url(self, role: str, database: str | None = None) -> URL:
         users = {

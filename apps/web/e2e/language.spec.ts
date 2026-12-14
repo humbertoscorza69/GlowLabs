@@ -69,6 +69,8 @@ test("dates and numbers follow the selected language", async ({ page }) => {
   await signIn(page, USERS.auroraOwner);
   await page.getByRole("link", { name: "Café Lumen" }).click();
   await page.getByRole("button", { name: "Create snapshot" }).click();
+  // The brand page has several status regions; wait for the job page's one.
+  await expect(page).toHaveURL(/\/jobs\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("status")).toHaveText("Succeeded", { timeout: 30_000 });
 
   const english = await page.locator("label[for=job-progress]").innerText();

@@ -50,6 +50,16 @@ const api = http.createServer((req, res) => {
   req.on("end", () => {
     record.complete = true;
     record.body = Buffer.concat(chunks).toString("utf8");
+    if (req.url.startsWith("/api/v1/meta/oauth/callback")) {
+      res.writeHead(303, { location: "http://127.0.0.1:3100/brands/b1?instagram=connected", "set-cookie": ["c=3; Path=/"] });
+      res.end();
+      return;
+    }
+    if (req.url.startsWith("/api/v1/meta/mock/dialog")) {
+      res.writeHead(200, { "content-type": "text/html; charset=utf-8", "content-security-policy": "default-src 'none'" });
+      res.end('<p id="mock-notice">This is not Meta</p>');
+      return;
+    }
     if (req.url.startsWith("/api/v1/download")) {
       res.writeHead(200, {
         "content-type": "application/octet-stream", "content-disposition": 'attachment; filename="a.bin"',
@@ -225,6 +235,23 @@ test("GET keeps its query and the answer is streamed with only the allowed heade
   assert.equal(response.headers.get("x-content-type-options"), "nosniff");
   assert.equal(response.headers.get("x-internal"), null);
   assert.equal(reached("/api/v1/download/x")[0].url, "/api/v1/download/x?a=1&b=two");
+});
+
+test("a 303 redirect is passed through, not followed, with its query and Location", async () => {
+  const response = await call("GET", ["v1", "meta", "oauth", "callback"], { search: "?code=abc&state=xyz" });
+  assert.equal(response.status, 303);
+  assert.equal(response.headers.get("location"), "http://127.0.0.1:3100/brands/b1?instagram=connected");
+  assert.equal(reached("/api/v1/meta/oauth/callback").length, 1, "the proxy must not follow the redirect");
+  assert.equal(reached("/api/v1/meta/oauth/callback")[0].url, "/api/v1/meta/oauth/callback?code=abc&state=xyz");
+  assert.match(response.headers.get("set-cookie") ?? "", /c=3/);
+});
+
+test("an HTML page from the API passes through as HTML", async () => {
+  const response = await call("GET", ["v1", "meta", "mock", "dialog"], { search: "?state=s" });
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get("content-type") ?? "", /^text\/html/);
+  assert.equal(response.headers.get("content-security-policy"), "default-src 'none'");
+  assert.match(await response.text(), /This is not Meta/);
 });
 
 test("a silent API gives 504 and an unreachable one 502, without hanging", async () => {

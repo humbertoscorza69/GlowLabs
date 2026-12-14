@@ -136,6 +136,30 @@ def pbob(provider_app) -> "ApiClient":
 
 
 @pytest.fixture
+def meta_settings(settings: Settings) -> Settings:
+    """Settings with the built-in Meta mock on and a fresh token key."""
+    from glowlabs.integrations.meta import crypto
+
+    return settings.model_copy(update={"meta_mode": "mock", "meta_token_key": crypto.new_key()})
+
+
+@pytest.fixture
+def meta_app(meta_settings: Settings, app_engine: Engine):
+    return create_app(meta_settings, app_engine)
+
+
+@pytest.fixture
+def malice(meta_app) -> "ApiClient":
+    """Owner of organization A on an app with the Meta mock configured."""
+    return ApiClient(meta_app, "owner@aurora.test")
+
+
+@pytest.fixture
+def mbob(meta_app) -> "ApiClient":
+    return ApiClient(meta_app, "owner@boreal.test")
+
+
+@pytest.fixture
 def client_for(app) -> Callable[[str], ApiClient]:
     return lambda email: ApiClient(app, email)
 

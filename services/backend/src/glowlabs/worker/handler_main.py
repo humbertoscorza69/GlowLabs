@@ -38,6 +38,10 @@ def main() -> int:
         from glowlabs.worker import brief_handler
 
         return brief_handler.run(task, emit)
+    if kind == "instagram_sync":
+        from glowlabs.worker import instagram_handler
+
+        return instagram_handler.run(task, emit)
     if kind == "conversation_flow":
         from glowlabs.worker import conversation_handler
 

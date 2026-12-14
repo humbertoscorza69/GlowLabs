@@ -81,7 +81,9 @@ class BrandUpdate(_Strict):
     instagram_handle: str | None = Field(default=None, max_length=31)
 
 
-JobKind = Literal["brand_snapshot", "structured_summary", "evidence_brief", "conversation_flow"]
+JobKind = Literal[
+    "brand_snapshot", "structured_summary", "evidence_brief", "conversation_flow", "instagram_sync",
+]
 
 
 class StructuredSummaryInput(_Strict):
@@ -220,3 +222,7 @@ class SyntheticCommentCreate(_Strict):
     author_username: str = Field(min_length=1, max_length=60, pattern=r"^[A-Za-z0-9._]+$")
     text: str = Field(min_length=1, max_length=1000)
     eligibility: SyntheticEligibility
+
+
+class InstagramAccountChoice(_Strict):
+    ig_user_id: str = Field(min_length=1, max_length=64, pattern=r"^[0-9]+$")
