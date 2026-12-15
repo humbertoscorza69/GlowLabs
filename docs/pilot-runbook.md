@@ -43,6 +43,42 @@ With the proposed host: `https://app.glowlabsia.es/api/v1/meta/oauth/callback`.
   `/api/v1/meta/client-link/*`, `/api/v1/meta/oauth/callback`, and the
   static files of the web app. A member's browser uses the whole app.
 
+### State of `app.glowlabsia.es` on 2026-12-15
+
+Inspected, nothing changed:
+
+- `app.glowlabsia.es` has no DNS record.
+- `glowlabsia.es` is served by the registrar's nameservers
+  (`*.dns-parking.com`), not by Cloudflare. The apex and `www` point to the
+  existing website. A Cloudflare Tunnel hostname needs the zone on
+  Cloudflare: a CNAME at another DNS provider to a tunnel does not work.
+- The `Cloudflared` Windows service on this PC runs a tunnel of another
+  project (one hostname, not GlowLabs). It is left as it is. The pilot gets
+  its own tunnel and its own process, started and stopped with the pilot.
+
+Proposed route, pending the owner (each line is a change outside this PC):
+
+1. Add `glowlabsia.es` to the owner's Cloudflare account (free plan); copy
+   every existing record first (apex, `www`, the Meta verification TXT, any
+   mail record); then change the nameservers at the registrar.
+2. Create a tunnel `glowlabs-pilot` with one public hostname:
+   `app.glowlabsia.es` → `http://127.0.0.1:3300`. Nothing else is routed:
+   PostgreSQL, the API port, the worker and storage stay on loopback.
+3. Cloudflare Access on the hostname: **Bypass** for `/connect*`,
+   `/api/v1/meta/client-link/*`, `/api/v1/meta/oauth/callback` and
+   `/_next/static/*`; **Allow** the owner's and the partner's e-mail on
+   everything else. A client's browser then reaches only what the link
+   needs.
+4. Start with `-TrustedProxyHops 1`. Cloudflare appends the address it saw
+   to `X-Forwarded-For`; the web server passes the header on unchanged.
+
+Checked on loopback on 2026-12-15, mock mode, headers written as the edge
+would write them: 60 requests per address and minute, then 429 with
+`Retry-After`; a different left-hand (client-written) entry does not escape
+the limit; another address is not affected; two hosts of one IPv6 /64 share
+a bucket; a foreign `Origin` gets 403. **Not checked from outside**: needs
+the route above.
+
 ## B. Meta app: Unified Login configuration
 
 Done by the owner in the Meta app dashboard. GlowLabs never sees the
