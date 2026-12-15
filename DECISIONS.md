@@ -661,5 +661,5 @@ shared rate-limit store (one process on one server today).
 
 Consequences: schema head `0017`. The limiter resets on restart and must be
 replaced if the backend ever runs as several processes. Same-account renewal
-without approval is a judgement of this session; the owner can ask for
-approval there too.
+without approval was a judgement of this session; the owner confirmed it on
+2026-12-15.
