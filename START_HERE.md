@@ -1,6 +1,27 @@
 # Inicio de sesión Codex
 
-## Current state — 2026-12-15, session 01 (Claude Code)
+## Current state — 2026-12-15, session 02 (Claude Code)
+
+Read [docs/sessions/2026-12-15-02.md](docs/sessions/2026-12-15-02.md) and
+[docs/pilot-runbook.md](docs/pilot-runbook.md).
+
+- **Reviewed:** commits `4353084` and `68ed317`, by a separate reviewing
+  agent. No critical or high finding; 13 medium and low, 12 fixed.
+- **New, awaiting independent review, stand-in for Meta only:**
+  - Rate limits on the public client-link endpoints.
+  - A client link can no longer replace a brand's connection: another
+    account waits until a member approves or rejects. First connection and
+    renewal of the same account stay immediate. ADR-031.
+  - History import fixes: resume at a shared second, counters, rate-limited
+    insights, lock order.
+- **Prepared, rehearsed on the stand-in:** disposable pilot database
+  `glowlabs_pilot`, `scripts\pilot.ps1`, `scripts\pilot_smoke.py`.
+- **Pending the owner:** Meta configuration, an HTTPS origin, live settings,
+  public exposure, application database upgrade.
+- Schema head is **`0017`**. Application databases are still at `0008`; not
+  touched.
+
+## Earlier state — 2026-12-15, session 01 (Claude Code)
 
 Read [docs/sessions/2026-12-15-01.md](docs/sessions/2026-12-15-01.md); it
 starts with a two-browser demo path.

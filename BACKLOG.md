@@ -1,5 +1,30 @@
 # Backlog ejecutable
 
+## Review fixes, link hardening, pilot preparation — 2026-12-15, session 02 (Claude Code): REVIEW, awaiting independent review
+
+Evidence: [docs/sessions/2026-12-15-02.md](docs/sessions/2026-12-15-02.md).
+Runbook: [docs/pilot-runbook.md](docs/pilot-runbook.md). ADR-031.
+Nothing is accepted. Never run against Meta. Public exposure and the application database upgrade remain pending. VS-01 remains open.
+
+| ID | Status | Done in this session | Pending |
+| --- | --- | --- | --- |
+| IG-07 review of `4353084`, `68ed317` | DONE by a separate reviewing agent, fixes in REVIEW | No critical or high finding. 13 medium and low findings: two deadlock paths, insights lost on a rate limit, stale attempt deleting a fresh token, resume without progress on a small limit, inflated counters, truncated pages, double insert, state burnt by another browser, weak tests, document drift. 12 fixed with a test each; 1 (media deleted at Instagram stays stored) documented, not built | Review by Codex or the owner; the reviewer and the author were agents of the same session |
+| IG-08 rate limits on public link endpoints | REVIEW (mock only) | Per address and per endpoint in memory, per link in the database, 429 with `Retry-After`, callback redirects; trusted proxy hops setting; web proxy forwards the address and `Retry-After`; client pages show the wait | Limits measured from outside once an HTTPS address exists; a real 429 through the real proxy to a browser is not tested end to end; limiter is per process |
+| IG-09 agency approval before replacement | REVIEW (mock only) | First connection and same-account renewal immediate; another account waits as a pending replacement until a member approves or rejects; expiry, supersede, concurrency, cross-tenant; brand-page panel and client messages in EN and ES. Migration `0017` | Owner: confirm that same-account renewal needs no approval |
+| IG-10 pilot tooling | REVIEW (rehearsed on the stand-in) | `scripts\pilot_db.ps1` (disposable `glowlabs_pilot` at `0017`), `scripts\pilot.ps1` (loopback stack, mock or live), `scripts\pilot_smoke.py` (first smoke test and report); runbook with the callback, the Unified Login configuration and what to record | Live mode never started. HTTPS termination not set up |
+| IG-03 first live read | BLOCKED, owner | Now a runbook phase with a smoke test | Meta configuration; HTTPS origin resolving on the server; live settings typed by the owner |
+| IG-11 real client link | PENDING, owner decision | Requirements listed in the runbook, "Before a real client link" | Public exposure; live mode and advanced access or tester role; deletion callbacks and privacy text; where pilot data lives |
+| F1-02 | REVIEW | Schema head is now `0017` | Owner authorization; application databases are at `0008` |
+| WP-4, WP-5 | PREPARED, not started | Unchanged, kept as separate packages | As before |
+
+Checks: backend **931 passed**; web typecheck clean, **76** unit tests;
+contract up to date; **128** browser tests (Edge and Chrome) on the isolated
+stack; pilot and Reel tests **31**; whole demo passed, nine link and import
+steps; pilot rehearsal on the stand-in, six smoke steps PASS.
+NOT RUN: anything against Meta; live mode of the pilot stack; HTTPS; a real
+429 end to end; Docker Compose; Safari; clean machine; second machine;
+reboot; application database upgrade; linter (`ruff` not installed).
+
 ## Client connection link, history import, Reel analysis demo — 2026-12-15, session 01 (Claude Code): REVIEW, awaiting independent review
 
 Evidence and demo path: [docs/sessions/2026-12-15-01.md](docs/sessions/2026-12-15-01.md).

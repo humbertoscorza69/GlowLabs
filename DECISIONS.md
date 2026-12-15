@@ -611,3 +611,55 @@ request-rate limit before any exposure. A client link needs GlowLabs to be
 reachable over HTTPS from the client's network, which is a separate decision.
 
 Reversible: additive migration `0016` with a guarded downgrade.
+
+### ADR-031 — PROPOSED: a client link cannot replace a connection without the agency; public link endpoints are rate-limited; one lock order
+
+Date: 2026-12-15 (session 02). Status: PROPOSED, implemented against a
+stand-in for Meta, awaiting independent review. Never run against Meta.
+Amends point 5 of ADR-030.
+
+Context: the independent review of commits `4353084` and `68ed317` found no
+critical or high defect, and confirmed that whoever held a pending link could
+replace a brand's connection and delete what had been read. It also found
+two deadlock paths, an import that lost insights on a rate limit, and resume
+edge cases. The owner asked for rate limits and explicit agency approval
+before the endpoints are exposed.
+
+Decision:
+
+1. Through a link: a brand with no connection (or a disconnected one)
+   connects at once. The account already connected is renewed at once and
+   its data kept. Anything else is stored as a pending replacement and
+   changes nothing until a member with `instagram:connect` approves it;
+   rejecting deletes it. It expires (default 72 hours). At most one per
+   brand.
+2. The pending grant is encrypted like a connection's. The API's database
+   role still cannot read a token: approval moves it inside the database
+   through one function that checks the tenant and that the connection is
+   still the one the request was made against.
+3. Approval is refused while an import is active. Changing the account, by
+   any path, stops the old account's running reads.
+4. A member's own authorization stays immediate; it revokes the brand's
+   pending links and discards a pending replacement.
+5. The public endpoints (`inspect`, `start`, `result`, callback) are limited
+   per client address and in total per endpoint, in the memory of the single
+   backend process; `start` also per link, in the database. The client
+   address comes from `X-Forwarded-For` only as far as
+   `GLOWLABS_TRUSTED_PROXY_HOPS` says; default 0.
+6. Every path takes locks in one order: brand, links, states, jobs,
+   connection, pending replacement, imports and media.
+7. An import resume skips, by id, the media already stored at the checkpoint
+   second and does not count them again. A rate-limited insights call fails
+   the page instead of storing it without numbers. A refused token is
+   deleted only if it is still the stored one.
+
+Alternatives not taken: approval at link creation (the agency would approve
+before knowing which account arrives); requiring a disconnect first (leaves
+the brand without data while the client acts); approval also for the same
+account (no change of whose data is read; it would only slow renewal); a
+shared rate-limit store (one process on one server today).
+
+Consequences: schema head `0017`. The limiter resets on restart and must be
+replaced if the backend ever runs as several processes. Same-account renewal
+without approval is a judgement of this session; the owner can ask for
+approval there too.

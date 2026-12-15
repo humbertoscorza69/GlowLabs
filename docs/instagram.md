@@ -231,22 +231,58 @@ Rules:
   cookie limited to `/api/v1/meta`; only its digest is stored.
 - The callback address is the same one as for members. The state decides the
   path. On the client path no member session is needed or used, even when the
-  browser has one. The order is: consume the state; check the browser; check
-  the state's age; lock the link and check it is still pending; then code,
-  token, permissions and accounts as on the member path.
-- A callback with a used state, or from another browser, changes nothing.
+  browser has one. The order is: lock the brand, then the link; check the
+  browser; consume the state; check the state's age and that the link is
+  still pending; then code, token, permissions and accounts as on the member
+  path. Every path takes its locks in that one order (brand, links, states,
+  jobs, connection, pending replacement, imports and media).
+- A callback from another browser changes nothing and does not use up the
+  state. A callback with a used state changes nothing. A browser that lost a
+  race for the same link sees "link already used".
 - One account: connected. Several: the agency chooses on the brand page.
-- When the newly authorized account is the one already stored, what was read
-  before is kept. Any other case deletes it. Two accounts' data never mix.
+- **Replacing a connection needs the agency (2026-12-15, migration `0017`).**
+  - Brand has no connection, or it is disconnected: the link connects at once.
+  - The account authorized is the one already connected: the authorization is
+    renewed at once and what was read before is kept.
+  - Any other case (another account, or several accounts): the connection is
+    not touched. The grant is stored encrypted as a *pending replacement*,
+    the link is used up, and the client sees "waiting for the agency". A
+    member with `instagram:connect` sees on the brand page who is connected,
+    which account was authorized and how many stored media and imports
+    approving would delete, then **approves** or **rejects**. A pending
+    replacement expires after `GLOWLABS_PENDING_REPLACEMENT_TTL_HOURS`
+    (default 72). A newer one supersedes it. Rejecting deletes the stored
+    grant.
+  - Approval is refused (409) while an import is active, when the connection
+    changed since the request, or after expiry. The token moves inside the
+    database (`instagram_replacement_apply`); the API's role still cannot
+    read it.
+  - A member's own authorization from the brand page is unchanged; it revokes
+    the brand's pending links and discards a pending replacement.
+- Two accounts' data never mix: changing the account deletes what was read
+  and stops the old account's running sync or import.
 - Before the tenant is known, a link or a state is found only through a
   database function that takes its digest and returns identifiers.
 - Audit events of the client path have no user; their actor is `client-link`
   and they name the link. No secret, state, code or token is written.
 
-Who holds the link can authorize an account for that brand, and that replaces
-the brand's current connection. That is what the link is for; expiry, single
-use and revocation bound it. The public endpoints have no request-rate limit
-yet. This must be added before the address is reachable from the internet.
+Who holds the link can connect an account to a brand that has none, or ask
+to replace the current one. Expiry, single use, revocation and the agency's
+approval bound it.
+
+**Rate limits (2026-12-15).** `inspect`, `start`, `result` and the callback
+are limited per client address and per endpoint in total, in the memory of
+the one backend process (`glowlabs/api/ratelimit.py`; settings
+`GLOWLABS_RATE_LIMIT_*`). `start` is also limited per link in the database
+(`GLOWLABS_CLIENT_LINK_STARTS_PER_HOUR`, default 20). A refused request gets
+429 with `Retry-After`; the callback redirects to the result page instead. A
+refused `inspect` answers before any lookup, so it says nothing about the
+link. The client address is the `X-Forwarded-For` entry
+`GLOWLABS_TRUSTED_PROXY_HOPS` from the right, else the socket peer. The
+default is 0: every request through the web proxy then shares one bucket.
+Set it only when every proxy in front overwrites or appends the header
+correctly ([pilot-runbook.md](pilot-runbook.md)). The limiter is lost on
+restart and is not shared between processes.
 
 ## History import (2026-12-15)
 
@@ -263,21 +299,29 @@ job, kind `instagram_history`, contract `instagram_history.v1`.
 - The handler reads `GET /{ig-user}/media` page by page and sends each page
   to the worker as it arrives. The worker stores it in one transaction that
   first proves it still owns the job: media, counters and checkpoint
-  together. A stopped attempt loses at most the page in flight.
+  together. A stopped attempt loses the pages not yet stored; the checkpoint
+  only moves with a stored page, so they are read again.
 - A media id is stored once per connection. Reading it again updates it. The
   quick sync now updates too and no longer deletes what was stored.
 - **Checkpoint.** Meta's documentation says cursors must not be stored,
   because adding or deleting media invalidates them, and it documents
   `since` and `until` on this call. So one attempt follows the cursor, and
   every later attempt or resumed run starts at `until` = the oldest stored
-  date plus one second. The overlap is absorbed by the rule above.
+  date plus one second. The media already stored at that second are skipped
+  by id and are not counted again or charged to the run's limit, so a resume
+  always advances, whatever the limit. A page larger than asked is stored
+  whole.
 - **Limits.** One run reads at most `GLOWLABS_INSTAGRAM_IMPORT_MAX_ITEMS`
   media (default 2000), or the number the operator typed, then pauses.
   **Resume** continues. Page size `GLOWLABS_INSTAGRAM_IMPORT_PAGE_SIZE`
   (default 25). One attempt may run
   `GLOWLABS_INSTAGRAM_HISTORY_ATTEMPT_TIMEOUT_SECONDS` (default 1800).
 - **Rate limit.** The attempt fails as retryable, the import shows
-  "waiting", and the next attempt continues from the checkpoint.
+  "waiting", and the next attempt continues from the checkpoint. This holds
+  for the media list and for a media's insights call: a page whose insights
+  were rate-limited is not stored and is read again.
+- **Stale attempt.** An attempt whose token Meta refuses deletes that token
+  only if it is still the stored one, not one authorized since.
 - **Cancel.** Stops the job. What was stored stays. The import can be resumed.
 - **Access removed.** The import fails, the token is deleted, the brand asks
   to authorize again, and the stored pages stay.
@@ -341,10 +385,12 @@ Nothing here was done. Items A to E of "Setup that remains" all still apply.
    needs the app in live mode and advanced access for both permissions, which
    means app review and accepted business verification. Until then the pilot
    client must be added to the app (Instagram Tester) and accept.
-6. **Database.** Application databases are at `0008`; this needs `0016`.
-7. **Before the address is public.** A request-rate limit on
-   `/api/v1/meta/client-link/*`; the data-deletion and deauthorization
-   callbacks; the privacy policy text.
+6. **Database.** Application databases are at `0008`; this needs `0017`.
+   The pilot uses its own disposable database
+   ([pilot-runbook.md](pilot-runbook.md)).
+7. **Before the address is public.** `GLOWLABS_TRUSTED_PROXY_HOPS` set for
+   the real proxy chain; the data-deletion and deauthorization callbacks; the
+   privacy policy text.
 8. **First live import.** A small limit first (for example 50), then compare
    five posts with the Instagram app, then the rest. Record the points listed
    as not found above.
@@ -371,5 +417,6 @@ own backoff, not Meta's stated wait. An import makes one insights call per
 media and has no call budget of its own. Media deleted at Instagram stays
 stored. Media files and thumbnails are not downloaded.
 
-Schema head is `0016`. Downgrade to `0015` is refused while any link, link
+Schema head is `0017` (`instagram_pending_replacements`, import checkpoint
+columns). Downgrade to `0015` is refused while any link, link
 state, import, history job or connection made through a link exists.
