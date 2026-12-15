@@ -12,6 +12,7 @@ from sqlalchemy import Engine, text
 
 from glowlabs import __version__
 from glowlabs.api import (
+    ratelimit,
     routes_assets,
     routes_auth,
     routes_brands,
@@ -21,6 +22,7 @@ from glowlabs.api import (
     routes_instagram,
     routes_instagram_history,
     routes_instagram_link,
+    routes_instagram_replacement,
     routes_jobs,
     routes_members,
 )
@@ -57,6 +59,7 @@ def create_app(settings: Settings | None = None, engine: Engine | None = None) -
     app.state.password_throttle = routes_auth.LoginThrottle()
 
     install_error_handlers(app)
+    ratelimit.install(app)
     app.include_router(routes_auth.router)
     app.include_router(routes_brands.router)
     app.include_router(routes_goals.router)
@@ -68,6 +71,7 @@ def create_app(settings: Settings | None = None, engine: Engine | None = None) -
     app.include_router(routes_instagram_link.router)
     app.include_router(routes_instagram_link.public_router)
     app.include_router(routes_instagram_history.router)
+    app.include_router(routes_instagram_replacement.router)
     app.include_router(routes_budgets.router)
     app.include_router(routes_assets.router)
     app.include_router(routes_members.router)

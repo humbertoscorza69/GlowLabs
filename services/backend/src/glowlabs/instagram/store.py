@@ -3,6 +3,7 @@ tenant context. The only code that decrypts a stored token."""
 
 from __future__ import annotations
 
+import hashlib
 import json
 from typing import Any
 from uuid import UUID
@@ -49,7 +50,15 @@ def load_for_sync(conn: Connection, *, job_input: dict[str, Any], settings: Any)
     return {
         "mode": row["source"], "graph_version": settings.meta_graph_version, "token": token,
         "ig_user_id": row["ig_user_id"], "scopes": list(row["scopes"] or []),
+        # Which stored token this is (digest of its ciphertext), so that a
+        # failure is pinned to it. Removed by the worker before the handler
+        # starts; not a secret, but the handler has no use for it.
+        "token_ref": token_ref(row["token_ciphertext"]),
     }
+
+
+def token_ref(ciphertext: bytes | memoryview) -> str:
+    return hashlib.sha256(bytes(ciphertext)).hexdigest()
 
 
 def upsert_media(conn: Connection, *, org_id: UUID, brand_id: UUID, connection_id: UUID, source: str,
@@ -128,9 +137,12 @@ def apply_sync(conn: Connection, *, org_id: UUID, job_id: UUID, result: dict[str
                 "insights_permission": result["insights_permission"], "read_only": True})
 
 
-def record_failure(conn: Connection, *, org_id: UUID, job_id: UUID, error_code: str) -> None:
+def record_failure(conn: Connection, *, org_id: UUID, job_id: UUID, error_code: str,
+                   token_ref: str | None = None) -> None:
     """After a failed attempt. A token Meta no longer accepts is deleted and
-    the connection asks to be authorized again; retrying could not help."""
+    the connection asks to be authorized again; retrying could not help.
+    Only the token the attempt used (``token_ref``): one stored by a newer
+    authorization while the attempt ran stays."""
     connection_id = _connection_id(conn, job_id)
     if connection_id is None:
         return
@@ -139,8 +151,9 @@ def record_failure(conn: Connection, *, org_id: UUID, job_id: UUID, error_code: 
             text("UPDATE instagram_connections SET status = 'reauthorization_required',"
                  " token_ciphertext = NULL, token_expires_at = NULL, last_error = :code,"
                  " last_sync_job_id = :job, updated_at = now()"
-                 " WHERE id = :id AND status = 'connected' RETURNING brand_id"),
-            {"code": error_code, "job": job_id, "id": connection_id},
+                 " WHERE id = :id AND status = 'connected'"
+                 " AND encode(sha256(token_ciphertext), 'hex') = :ref RETURNING brand_id"),
+            {"code": error_code, "job": job_id, "id": connection_id, "ref": token_ref or ""},
         ).first()
         if updated is not None:
             audit(conn, org_id=org_id, actor_label=ACTOR, action="instagram.reauthorization_required",

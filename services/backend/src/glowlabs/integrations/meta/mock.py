@@ -18,6 +18,12 @@ Scenarios, chosen by the code the mock consent page hands back:
 * ``mock-code-history-revoked``: as ``history``, but from the third page on
   every call answers "token invalid";
 * ``mock-code-history-slow``: as ``history``, one second per page;
+* ``mock-code-history-insights-rate``: as ``history``, but on the second page
+  of the first attempt an insights call answers "rate limited";
+* ``mock-code-history-ties``: one account with 23 media built to test resume
+  at date boundaries (several media in one second across a page boundary,
+  more media in one second than a small page, midnight UTC written with and
+  without an offset, one item without an id);
 * anything else: the exchange is rejected.
 """
 
@@ -37,7 +43,8 @@ from glowlabs.integrations.meta.api import (
 )
 
 SCENARIOS = ("ok", "basic", "two", "none", "revoked",
-             "history", "history-rate", "history-revoked", "history-slow")
+             "history", "history-rate", "history-revoked", "history-slow", "history-insights-rate",
+             "history-ties")
 # What the mock consent page offers, one line per scenario.
 LABELS = {
     "ok": "Allow (one account, profile, media and insights)",
@@ -49,6 +56,8 @@ LABELS = {
     "history-rate": "Allow the long history, with one rate-limited page",
     "history-revoked": "Allow the long history, then remove access during the import",
     "history-slow": "Allow the long history, one second per page",
+    "history-insights-rate": "Allow the long history, with one rate-limited insights call",
+    "history-ties": "Allow an account whose media share timestamps (23 media)",
 }
 HISTORY_ACCOUNT = {"id": "17840000000000003", "username": "cafe.lumen.archive"}
 ACCOUNTS = {
@@ -122,6 +131,29 @@ def _history_insights(n: int) -> dict[str, Any]:
 HISTORY_MEDIA = [_history_item(n) for n in range(HISTORY_TOTAL)]
 HISTORY_INSIGHTS = {_history_item(n)["id"]: _history_insights(n) for n in range(HISTORY_TOTAL)}
 
+# The ties account, newest first, in Meta's order. With pages of 5: page 1
+# ends inside the midnight group; the 23:59:59 group is longer than a page.
+_TIES = (
+    [("2026-12-10T12:00:00+0000", 3)]
+    # Midnight UTC, twice written plainly and twice with an offset (same instant).
+    + [("2026-12-10T00:00:00+0000", 1), ("2026-12-10T01:00:00+0100", 1),
+       ("2026-12-10T00:00:00+0000", 1), ("2026-12-09T21:00:00-0300", 1)]
+    + [("2026-12-09T23:59:59+0000", 7)]
+    + [(f"2026-12-08T10:00:0{n}+0000", 1) for n in range(4, -1, -1)]
+    + [("2026-12-01T00:00:00+0000", 3), ("2026-11-30T23:59:59+0000", 1)]
+)
+TIES_MEDIA: list[dict[str, Any]] = []
+for _stamp, _repeat in _TIES:
+    for _ in range(_repeat):
+        _n = len(TIES_MEDIA)
+        TIES_MEDIA.append({"id": f"1820000000{_n + 1:07d}", "caption": f"Tie {_n} (synthetic)",
+                           "media_type": "IMAGE", "media_product_type": "FEED",
+                           "permalink": f"https://www.instagram.com/p/SYNTHT{_n + 1:03d}/",
+                           "timestamp": _stamp, "like_count": 10 + _n, "comments_count": 0})
+# The middle one of the three at 2026-12-01 midnight has no id: never stored.
+del TIES_MEDIA[20]["id"]
+TIES_PROFILE = {**HISTORY_PROFILE, "name": "Ties (invented account)", "media_count": len(TIES_MEDIA)}
+
 
 def _epoch(item: dict[str, Any]) -> int:
     return int(datetime.strptime(item["timestamp"], "%Y-%m-%dT%H:%M:%S%z").timestamp())
@@ -170,6 +202,8 @@ class MockMeta:
         account = next((a for a in ACCOUNTS[name] if a["id"] == ig_user_id), None)
         if account is None:
             raise MetaError("meta_permission_missing", meta_code=10)
+        if name == "history-ties":
+            return {**account, **TIES_PROFILE}
         return {**account, **(HISTORY_PROFILE if name.startswith("history") else PROFILE)}
 
     def list_media(self, token: str, ig_user_id: str, limit: int) -> list[dict[str, Any]]:
@@ -202,7 +236,8 @@ class MockMeta:
                 raise MetaError("meta_request_rejected", meta_code=100) from None
         else:
             start = 0
-        source = HISTORY_MEDIA if name.startswith("history") else MEDIA
+        source = (TIES_MEDIA if name == "history-ties" else
+                  HISTORY_MEDIA if name.startswith("history") else MEDIA)
         rows = [row for row in source if until is None or _epoch(row) < until]
         page = rows[start:start + max(1, limit)]
         end = start + len(page)
@@ -210,8 +245,13 @@ class MockMeta:
         return MediaPage(items=[dict(row) for row in page], next_cursor=cursor)
 
     def media_insights(self, token: str, media_id: str, metrics: tuple[str, ...]) -> dict[str, Any]:
-        if self._readable(token) == "basic":
+        name = self._readable(token)
+        if name == "basic":
             raise MetaError("meta_permission_missing", meta_code=10)
+        if name == "history-insights-rate" and self._attempt == 1 and self._pages == 2:
+            raise MetaError("meta_rate_limited", retryable=True, meta_code=4, retry_after_seconds=1)
+        if name == "history-ties":
+            return {}
         known = INSIGHTS.get(media_id)
         if known is None:
             known = HISTORY_INSIGHTS.get(media_id)

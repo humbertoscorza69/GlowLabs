@@ -77,6 +77,28 @@ class Settings(BaseSettings):
     # How long an invitation link stays usable (1 hour to 30 days).
     invitation_ttl_hours: int = 72
 
+    # Request-rate limits of the public endpoints (client connection link and
+    # OAuth callback; glowlabs.api.ratelimit). Fixed windows, in process.
+    rate_limit_window_seconds: int = 60
+    rate_limit_inspect_per_address: int = 60
+    rate_limit_start_per_address: int = 20
+    rate_limit_result_per_address: int = 120
+    rate_limit_callback_per_address: int = 30
+    # Per endpoint, all addresses together, per window.
+    rate_limit_global_per_endpoint: int = 600
+    # Most address counters kept in memory.
+    rate_limit_max_addresses: int = 10000
+    # Authorizations a client may start from one link per hour.
+    client_link_starts_per_hour: int = 20
+    # Reverse proxies in front of the web server that append the client's
+    # address to X-Forwarded-For. 0 (the local setup: browser -> Next.js ->
+    # API, where Next.js keeps any X-Forwarded-For the client sends): every
+    # request counts as the web server's address. 1: one HTTPS reverse proxy
+    # that appends the address, and the web server reachable only through it.
+    trusted_proxy_hops: int = 0
+    # How long a connection replacement waits for the agency's approval.
+    pending_replacement_ttl_hours: int = 72
+
     seed_password: str = ""
 
     # Asset storage. Relative paths are resolved from the repository root.
@@ -137,6 +159,20 @@ class Settings(BaseSettings):
         if not 1 <= value <= 720:
             raise ValueError("GLOWLABS_INVITATION_TTL_HOURS must be between 1 and 720")
         return value
+
+    @model_validator(mode="after")
+    def _public_limits(self) -> "Settings":
+        for name in ("rate_limit_window_seconds", "rate_limit_inspect_per_address",
+                     "rate_limit_start_per_address", "rate_limit_result_per_address",
+                     "rate_limit_callback_per_address", "rate_limit_global_per_endpoint",
+                     "rate_limit_max_addresses", "client_link_starts_per_hour"):
+            if getattr(self, name) < 1:
+                raise ValueError(f"GLOWLABS_{name.upper()} must be positive")
+        if not 0 <= self.trusted_proxy_hops <= 5:
+            raise ValueError("GLOWLABS_TRUSTED_PROXY_HOPS must be between 0 and 5")
+        if not 1 <= self.pending_replacement_ttl_hours <= 720:
+            raise ValueError("GLOWLABS_PENDING_REPLACEMENT_TTL_HOURS must be between 1 and 720")
+        return self
 
     @model_validator(mode="after")
     def _import_bounds(self) -> "Settings":

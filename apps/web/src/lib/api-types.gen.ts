@@ -604,6 +604,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orgs/{org_id}/brands/{brand_id}/instagram/pending-replacement/{replacement_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve Replacement */
+        post: operations["approve_replacement_api_v1_orgs__org_id__brands__brand_id__instagram_pending_replacement__replacement_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org_id}/brands/{brand_id}/instagram/pending-replacement/{replacement_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject Replacement */
+        post: operations["reject_replacement_api_v1_orgs__org_id__brands__brand_id__instagram_pending_replacement__replacement_id__reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/orgs/{org_id}/brands/{brand_id}/instagram/select-account": {
         parameters: {
             query?: never;
@@ -1748,6 +1782,7 @@ export interface components {
             last_synced_at: string | null;
             /** Mode */
             mode: ("mock" | "live") | null;
+            pending_replacement?: components["schemas"]["InstagramPendingReplacement"] | null;
             /** Profile */
             profile: {
                 [key: string]: unknown;
@@ -1996,7 +2031,12 @@ export interface components {
         };
         /**
          * InstagramLinkResult
-         * @description How this browser's last authorization from a link ended.
+         * @description How this browser's last authorization from a link ended. ``outcome``
+         *     adds, for a link that would replace an existing connection:
+         *     ``awaiting_approval`` (the agency has not decided; ``username`` or
+         *     ``accounts`` name what this browser authorized), then ``connected`` /
+         *     ``choose_account`` once approved, or ``not_approved`` once rejected,
+         *     expired or superseded.
          */
         InstagramLinkResult: {
             /** Accounts */
@@ -2069,6 +2109,46 @@ export interface components {
             unavailable: {
                 [key: string]: string;
             };
+        };
+        /**
+         * InstagramPendingReplacement
+         * @description A client's authorization from a link that would replace the brand's
+         *     current connection, waiting for a member's approval. Never contains a
+         *     token. Shown only to members allowed ``instagram:connect``.
+         */
+        InstagramPendingReplacement: {
+            /** Current Status */
+            current_status: ("not_connected" | "needs_account_choice" | "connected" | "reauthorization_required" | "disconnected") | null;
+            /** Current Username */
+            current_username: string | null;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Imports To Delete */
+            imports_to_delete: number;
+            /**
+             * Invitation Id
+             * Format: uuid
+             */
+            invitation_id: string;
+            /** Media To Delete */
+            media_to_delete: number;
+            /** Needs Account Choice */
+            needs_account_choice: boolean;
+            /** Proposed Accounts */
+            proposed_accounts: components["schemas"]["InstagramAccountCandidate"][];
+            /**
+             * Requested At
+             * Format: date-time
+             */
+            requested_at: string;
         };
         /** InstagramSyncSubmitted */
         InstagramSyncSubmitted: {
@@ -4118,6 +4198,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InstagramMediaList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_replacement_api_v1_orgs__org_id__brands__brand_id__instagram_pending_replacement__replacement_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: string;
+                replacement_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstagramConnectionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reject_replacement_api_v1_orgs__org_id__brands__brand_id__instagram_pending_replacement__replacement_id__reject_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: string;
+                replacement_id: string;
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstagramConnectionOut"];
                 };
             };
             /** @description Validation Error */

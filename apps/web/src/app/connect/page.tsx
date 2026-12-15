@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { RateLimitNotice } from "@/components/connect-rate-limit";
 import { ErrorMessage } from "@/components/ui";
 import { useLocale } from "@/i18n/LocaleProvider";
 import { ApiError, api } from "@/lib/api";
@@ -8,6 +9,8 @@ import {
   type InspectOut,
   type LinkView,
   type StartOut,
+  isLinkRateLimited,
+  isRateLimited,
   keepForRetry,
   linkView,
   linkViewKey,
@@ -17,6 +20,7 @@ import {
 } from "@/lib/client-link";
 import { authorizationTarget } from "@/lib/instagram";
 
+type Limit = { seconds: number | null; link: boolean };
 type Phase = "reading" | "no_token" | "inspecting" | "shown";
 
 /** Public page a client opens from the link the agency sent. No sign-in. The token
@@ -31,6 +35,9 @@ export default function ConnectPage() {
   const [view, setView] = useState<LinkView>("invalid");
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
+  // Set when the API answered 429: nothing was changed, and how long to wait when it said.
+  const [startLimit, setStartLimit] = useState<Limit | null>(null);
+  const [inspectLimit, setInspectLimit] = useState<Limit | null>(null);
 
   useEffect(() => {
     // Strict mode runs effects twice in development: the fragment is read only once.
@@ -54,20 +61,33 @@ export default function ConnectPage() {
       return;
     }
     token.current = found;
+    inspect(found);
+  }, []);
+
+  function inspect(found: string) {
     setPhase("inspecting");
+    setInspectLimit(null);
+    setError(null);
     api<InspectOut>("/meta/client-link/inspect", { method: "POST", body: { token: found } })
       .then((answer) => {
         setInspected(answer);
         setView(linkView(answer));
       })
-      .catch((caught) => setError(caught))
+      .catch((caught) => {
+        if (caught instanceof ApiError && isRateLimited(caught)) {
+          setInspectLimit({ seconds: caught.retryAfter, link: false });
+        } else {
+          setError(caught);
+        }
+      })
       .finally(() => setPhase("shown"));
-  }, []);
+  }
 
   async function onContinue() {
     if (!token.current) return;
     setBusy(true);
     setError(null);
+    setStartLimit(null);
     try {
       const answer = await api<StartOut>("/meta/client-link/start", { method: "POST", body: { token: token.current } });
       const target = authorizationTarget(answer.authorization_url);
@@ -76,7 +96,9 @@ export default function ConnectPage() {
       window.location.assign(target);
     } catch (caught) {
       const refused = caught instanceof ApiError ? viewForStartError(caught.code) : null;
-      if (refused) setView(refused);
+      if (caught instanceof ApiError && isRateLimited(caught)) {
+        setStartLimit({ seconds: caught.retryAfter, link: isLinkRateLimited(caught.details) });
+      } else if (refused) setView(refused);
       else setError(caught);
       setBusy(false);
     }
@@ -95,7 +117,10 @@ export default function ConnectPage() {
           {t("connect.noToken")}
         </p>
       )}
-      {phase === "shown" && view !== "ready" && !error && (
+      {phase === "shown" && inspectLimit && (
+        <RateLimitNotice seconds={inspectLimit.seconds} onRetry={() => token.current && inspect(token.current)} />
+      )}
+      {phase === "shown" && view !== "ready" && !error && !inspectLimit && (
         <p className="alert" role="alert" data-testid="connect-state" data-state={view}>
           {t(linkViewKey(view))}
         </p>
@@ -121,6 +146,9 @@ export default function ConnectPage() {
             <p className="notice" role="note" data-testid="connect-mock-notice">
               {t("connect.mockNotice")}
             </p>
+          )}
+          {startLimit && (
+            <RateLimitNotice seconds={startLimit.seconds} link={startLimit.link} />
           )}
           <button id="connect-continue" data-testid="connect-continue" type="button" onClick={() => void onContinue()} disabled={busy}>
             {busy ? t("connect.continuing") : t("connect.continue")}

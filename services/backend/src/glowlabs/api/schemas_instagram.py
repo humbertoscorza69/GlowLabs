@@ -23,6 +23,27 @@ class InstagramAccountCandidate(BaseModel):
     username: str
 
 
+class InstagramPendingReplacement(BaseModel):
+    """A client's authorization from a link that would replace the brand's
+    current connection, waiting for a member's approval. Never contains a
+    token. Shown only to members allowed ``instagram:connect``."""
+
+    id: UUID
+    requested_at: datetime
+    # After this it can no longer be approved and is deleted.
+    expires_at: datetime
+    # The link the client used.
+    invitation_id: UUID
+    # One account, or several when approving leads to an account choice.
+    proposed_accounts: list[InstagramAccountCandidate]
+    needs_account_choice: bool
+    current_username: str | None
+    current_status: InstagramStatus | None
+    # What approving deletes: everything read for the current account.
+    media_to_delete: int
+    imports_to_delete: int
+
+
 class InstagramConnectionOut(BaseModel):
     """Never contains a token."""
 
@@ -52,6 +73,8 @@ class InstagramConnectionOut(BaseModel):
     last_error: str | None
     # True when the client authorized it from a connection link.
     connected_via_invitation: bool
+    # ``null`` when there is none or the member may not approve it.
+    pending_replacement: InstagramPendingReplacement | None = None
 
 
 class InstagramAuthorization(BaseModel):
@@ -131,7 +154,12 @@ class InstagramLinkInfo(BaseModel):
 
 
 class InstagramLinkResult(BaseModel):
-    """How this browser's last authorization from a link ended."""
+    """How this browser's last authorization from a link ended. ``outcome``
+    adds, for a link that would replace an existing connection:
+    ``awaiting_approval`` (the agency has not decided; ``username`` or
+    ``accounts`` name what this browser authorized), then ``connected`` /
+    ``choose_account`` once approved, or ``not_approved`` once rejected,
+    expired or superseded."""
 
     outcome: str
     organization_name: str | None = None

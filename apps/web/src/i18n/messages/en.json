@@ -334,7 +334,11 @@
     "instagram_not_connected": "No Instagram account is connected.",
     "too_many_invitations": "This brand already has 5 pending links. Revoke one or wait for them to expire.",
     "import_not_active": "There is no import running to cancel.",
-    "meta_mode_mismatch": "The stored connection was made in a different mode (test or live). Disconnect and connect again."
+    "meta_mode_mismatch": "The stored connection was made in a different mode (test or live). Disconnect and connect again.",
+    "replacement_not_pending": "This replacement is no longer waiting: it was already approved, rejected or replaced by a newer one. The page was refreshed.",
+    "replacement_expired": "This replacement expired before it was decided. Reject it and send the client a new link.",
+    "connection_changed": "The brand's connection changed after the client authorized. Reject this replacement and send the client a new link.",
+    "instagram_import_active": "A history import of the current account is still running. Cancel the import first, then approve again."
   },
   "validation": {
     "generic": "{field}: value is not valid.",
@@ -925,7 +929,8 @@
     "no_account": "No professional Instagram account found",
     "failed": "The connection failed",
     "wrong_browser": "The authorization came back in a different browser",
-    "pending": "Started, not finished"
+    "pending": "Started, not finished",
+    "awaiting_approval": "The client authorized another account: it needed the agency's approval"
   },
   "instagramHistory": {
     "title": "History import",
@@ -1016,7 +1021,16 @@
     "statusLabel": "Connection status",
     "unknownResult": "The result was not recognised. Nothing was changed.",
     "tryAgain": "Try again",
-    "loadingResult": "Loading the result…"
+    "loadingResult": "Loading the result…",
+    "rateLimited": "Too many requests came from your connection. Nothing was changed.",
+    "rateLimitedLink": "Too many attempts were started from this link in the last hour. Nothing was changed.",
+    "waitAbout": "Try again in about {wait}.",
+    "waitLater": "Wait a few minutes and try again.",
+    "wait_s": "{n} s",
+    "wait_min": "{n} min",
+    "wait_h": "{n} h",
+    "retry": "Try again",
+    "awaitingAccountsTitle": "Authorized from this browser"
   },
   "connectResult": {
     "connected": "Done. The Instagram account was connected. You can close this page.",
@@ -1032,7 +1046,10 @@
     "failed": "The connection could not be completed. Nothing was connected.",
     "wrong_browser": "The authorization came back in a different browser than the one that started it. Nothing was connected.",
     "pending": "The authorization is not finished yet.",
-    "none": "There is nothing to show here. Open the link you were sent to start."
+    "none": "There is nothing to show here. Open the link you were sent to start.",
+    "awaiting_approval": "Thank you. This brand already has an Instagram connection, so the agency must confirm the change. There is nothing more for you to do, and nothing was changed yet.",
+    "not_approved": "The agency did not approve this change, so nothing was changed. If you expected it to work, contact the agency.",
+    "rate_limited": "Too many requests came from your connection, so this step was not completed. Nothing was connected. Wait a moment and try again."
   },
   "connectStatus": {
     "connected": "Connected",
@@ -1040,5 +1057,30 @@
     "not_connected": "Not connected",
     "disconnected": "Disconnected",
     "reauthorization_required": "Authorization needs to be renewed"
+  },
+  "instagramReplacement": {
+    "title": "A client asked to connect a different Instagram account",
+    "intro": "The client used a connection link while this brand is already connected. Nothing has changed yet: the current connection stays exactly as it is until you approve.",
+    "current": "Connected now",
+    "currentUnknown": "the current account",
+    "proposed": "Authorized by the client",
+    "requestedAt": "Requested",
+    "expiresAt": "Decide before",
+    "choiceNote": "The client authorized several accounts. If you approve, you will choose which one belongs to the brand.",
+    "warningTitle": "Approving deletes data.",
+    "warning": "Everything read for {account} is deleted: {media} stored posts and {imports} history imports. This cannot be undone.",
+    "warningNothing": "Nothing is stored for {account}, so nothing is lost, but the connection is replaced.",
+    "rejectNote": "Rejecting changes nothing and discards the client's authorization.",
+    "expired": "The time to decide has passed. Reject it and send the client a new link.",
+    "approve": "Approve replacement",
+    "approving": "Approving…",
+    "reject": "Reject",
+    "rejecting": "Rejecting…",
+    "confirmTitle": "Replace the connection with {account}?",
+    "theNewAccounts": "the accounts the client authorized",
+    "confirmBody": "The authorization and all stored posts and imports of {account} will be deleted for good.",
+    "approveConfirm": "Yes, approve and delete",
+    "approvedStatus": "Replacement approved. The brand now uses the account the client authorized.",
+    "rejectedStatus": "Replacement rejected. The current connection was not changed."
   }
 }

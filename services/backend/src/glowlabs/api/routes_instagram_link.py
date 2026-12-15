@@ -12,12 +12,20 @@ their own browser. Read-only, like every Instagram path.
   or used on this path, even when the browser holds one.
 * The link is used up by the first authorization that completes; a denial or
   a failure leaves it usable until it expires or is revoked.
+* A link never silently replaces a usable connection to another account:
+  that authorization waits for the agency's approval
+  (``glowlabs.instagram.replacements``). The same account authorized again
+  renews the connection at once.
+* The public endpoints are rate-limited (``glowlabs.api.ratelimit``), and
+  ``start`` also per link and hour.
+* Lock order is the one of ``glowlabs.instagram.grants``: brand, link,
+  states, jobs, connection, pending replacement.
 """
 
 from __future__ import annotations
 
 import hmac
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
@@ -27,6 +35,7 @@ from sqlalchemy import Connection, text
 
 from glowlabs.api.deps import DbConn, OrgContext, check_origin, require_org
 from glowlabs.api.errors import ApiError, not_found
+from glowlabs.api.ratelimit import RateLimited, limit
 from glowlabs.api.schemas import InstagramLinkCreate, InstagramLinkToken
 from glowlabs.api.schemas_instagram import (
     InstagramAuthorization,
@@ -37,7 +46,8 @@ from glowlabs.api.schemas_instagram import (
     InstagramLinkResult,
 )
 from glowlabs.db.engine import set_context
-from glowlabs.instagram.grants import store_grant
+from glowlabs.instagram import replacements
+from glowlabs.instagram.grants import grant_values, is_renewal, lock_brand, previous_connection, store_grant
 from glowlabs.integrations.meta.api import PERMISSION_BASIC, PERMISSION_INSIGHTS, MetaError
 from glowlabs.integrations.meta.mock import get_meta
 from glowlabs.jobs.queue import audit
@@ -95,6 +105,8 @@ def create_link(brand_id: UUID, request: Request, body: InstagramLinkCreate | No
     if get_meta(settings) is None:
         raise ApiError(409, "meta_not_configured", "The Instagram connection is not configured.")
     hours = (body or InstagramLinkCreate()).expires_in_hours
+    # Locked, so two requests at once cannot both pass the count.
+    lock_brand(ctx.conn, brand_id)
     pending = ctx.conn.execute(
         text("SELECT count(*) FROM instagram_invitations WHERE brand_id = :brand AND revoked_at IS NULL"
              " AND used_at IS NULL AND expires_at > now()"), {"brand": brand_id},
@@ -163,7 +175,7 @@ def _find(conn: Connection, token: str) -> Any | None:
 
 
 @public_router.post("/client-link/inspect", response_model=InstagramLinkInfo,
-                    response_model_exclude_unset=True)
+                    response_model_exclude_unset=True, dependencies=[Depends(limit("inspect"))])
 def inspect_link(body: InstagramLinkToken, request: Request, conn: Connection = DbConn,
                  _: None = Depends(check_origin)) -> dict:
     """What the client's page shows before anything happens. An unknown link
@@ -181,7 +193,8 @@ def inspect_link(body: InstagramLinkToken, request: Request, conn: Connection = 
             "permissions": list(PERMISSIONS)}
 
 
-@public_router.post("/client-link/start", response_model=InstagramAuthorization)
+@public_router.post("/client-link/start", response_model=InstagramAuthorization,
+                    dependencies=[Depends(limit("start"))])
 def start_from_link(body: InstagramLinkToken, request: Request, response: Response,
                     conn: Connection = DbConn, _: None = Depends(check_origin)) -> dict:
     found = _find(conn, body.token)
@@ -196,6 +209,25 @@ def start_from_link(body: InstagramLinkToken, request: Request, response: Respon
         raise ApiError(409, "meta_not_configured", "The Instagram connection is not configured.")
     org_id = found["organization_id"]
     set_context(conn, org_id=org_id)
+    # The link's lock: the status is read again under it and the states it
+    # started in the last hour are counted under it, so concurrent starts
+    # cannot pass the cap together.
+    locked = conn.execute(
+        text("SELECT id, expires_at, revoked_at, used_at FROM instagram_invitations WHERE id = :id"
+             " FOR UPDATE"), {"id": found["invitation_id"]},
+    ).mappings().one()
+    status = link_status(locked)
+    if status != "pending":
+        raise ApiError(409, f"invitation_{status}", f"This link is {status}.")
+    recent = conn.execute(
+        text("SELECT count(*) AS n, min(created_at) AS oldest FROM instagram_invitation_states"
+             " WHERE invitation_id = :id AND created_at > now() - interval '1 hour'"),
+        {"id": found["invitation_id"]},
+    ).mappings().one()
+    if recent["n"] >= settings.client_link_starts_per_hour:
+        wait = recent["oldest"] + timedelta(hours=1) - datetime.now(UTC)
+        raise RateLimited(int(wait.total_seconds()) + 1,
+                          details=[{"field": "token", "code": "link_rate_limited"}])
     # A browser that already has the cookie keeps it, so its result page
     # still works after a retry.
     browser = request.cookies.get(CONNECT_COOKIE) or ""
@@ -220,7 +252,7 @@ def start_from_link(body: InstagramLinkToken, request: Request, response: Respon
 
 
 @public_router.get("/client-link/result", response_model=InstagramLinkResult,
-                   response_model_exclude_unset=True)
+                   response_model_exclude_unset=True, dependencies=[Depends(limit("result"))])
 def link_result(request: Request, conn: Connection = DbConn) -> dict:
     browser = request.cookies.get(CONNECT_COOKIE)
     if not browser or len(browser) > 200:
@@ -250,8 +282,22 @@ def link_result(request: Request, conn: Connection = DbConn) -> dict:
         text("SELECT status, username, candidates, connected_via_invitation FROM instagram_connections"
              " WHERE brand_id = :brand"), {"brand": row["brand_id"]},
     ).mappings().first()
+    made_here = connection is not None and connection["connected_via_invitation"] == row["invitation_id"]
+    if outcome == "awaiting_approval":
+        proposed = replacements.for_invitation(conn, row["invitation_id"])
+        if made_here:  # approved since
+            outcome = "choose_account" if connection["status"] == "needs_account_choice" else "connected"
+        elif proposed is None:
+            outcome = "not_approved"
+        else:
+            # Only what this browser itself authorized.
+            if len(proposed) == 1:
+                result["username"] = proposed[0]
+            else:
+                result["accounts"] = proposed
+        result["outcome"] = outcome
     # Shown only when the connection was made through this very link.
-    if connection is not None and connection["connected_via_invitation"] == row["invitation_id"]:
+    if made_here:
         result["username"] = connection["username"]
         result["connection_status"] = connection["status"]
         if outcome == "choose_account":
@@ -279,21 +325,46 @@ def client_callback(request: Request, conn: Connection, *, state: str | None, co
         return None
     org_id, invitation_id = found["organization_id"], found["invitation_id"]
     set_context(conn, org_id=org_id)
-    # 1. Burn the state first, whatever happens next. A replay finds nothing
-    #    to burn and changes nothing.
-    burnt = conn.execute(
-        text("UPDATE instagram_invitation_states SET consumed_at = now()"
-             " WHERE id = :id AND consumed_at IS NULL RETURNING expires_at, browser_digest"),
-        {"id": found["state_id"]},
-    ).first()
-    if burnt is None:
-        return _result_page(request, "invalid_state")
+    settings = request.app.state.settings
+    meta = get_meta(settings)
+    rejected = "instagram.client_authorization_rejected"
+    # 1. Locks in the order of glowlabs.instagram.grants: the brand, then the
+    #    link. A second callback of the same link waits here until the first
+    #    has finished, and then finds the link used.
+    brand_id = conn.execute(text("SELECT brand_id FROM instagram_invitations WHERE id = :id"),
+                            {"id": invitation_id}).scalar_one()
+    lock_brand(conn, brand_id)
     invitation = conn.execute(
         text("SELECT id, brand_id, expires_at, revoked_at, used_at FROM instagram_invitations"
              " WHERE id = :id FOR UPDATE"), {"id": invitation_id},
     ).mappings().one()
-    brand_id = invitation["brand_id"]
-    meta = get_meta(request.app.state.settings)
+    current = conn.execute(
+        text("SELECT browser_digest, consumed_at, outcome FROM instagram_invitation_states WHERE id = :id"),
+        {"id": found["state_id"]},
+    ).mappings().one()
+    # 2. The callback must come from the browser that started it. Checked
+    #    before the state is used: somebody else holding the address cannot
+    #    use it up. Nothing changes; the attempt is only audited.
+    cookie = request.cookies.get(CONNECT_COOKIE) or ""
+    same_browser = bool(cookie) and hmac.compare_digest(token_digest(cookie), current["browser_digest"])
+    if current["consumed_at"] is None and not same_browser:
+        _audit(conn, org_id=org_id, action=rejected, entity_id=invitation_id,
+               data={"invitation_id": str(invitation_id), "brand_id": str(brand_id),
+                     "source": meta.name if meta is not None else None, "outcome": "wrong_browser"})
+        return _result_page(request, "invalid_state")
+    # 3. Burn the state, whatever happens next. A replay finds nothing to
+    #    burn and changes nothing.
+    burnt = conn.execute(
+        text("UPDATE instagram_invitation_states SET consumed_at = now()"
+             " WHERE id = :id AND consumed_at IS NULL RETURNING expires_at"),
+        {"id": found["state_id"]},
+    ).first()
+    if burnt is None:
+        # Closed by another authorization of the same link that completed
+        # while this one waited: say so to its browser. Anything else (a
+        # replay, a revocation) answers as before.
+        closed = current["outcome"] == "link_used" and same_browser
+        return _result_page(request, "link_used" if closed else "invalid_state")
 
     def finish(outcome: str, action: str, data: dict[str, Any], redirect: str | None = None) -> Response:
         conn.execute(text("UPDATE instagram_invitation_states SET outcome = :o WHERE id = :id"),
@@ -305,11 +376,6 @@ def client_callback(request: Request, conn: Connection, *, state: str | None, co
                      "source": meta.name if meta is not None else None, "outcome": outcome, **data})
         return _result_page(request, redirect or outcome)
 
-    rejected = "instagram.client_authorization_rejected"
-    # 2. The callback must come from the browser that started it.
-    cookie = request.cookies.get(CONNECT_COOKIE) or ""
-    if not cookie or not hmac.compare_digest(token_digest(cookie), burnt.browser_digest):
-        return finish("wrong_browser", rejected, {}, redirect="invalid_state")
     if burnt.expires_at <= datetime.now(UTC):
         return finish("expired_state", rejected, {})
     status = link_status(invitation)
@@ -330,19 +396,41 @@ def client_callback(request: Request, conn: Connection, *, state: str | None, co
     if not accounts:
         return finish("no_account", "instagram.connection_failed", {"reason": "no_account"})
 
+    previous = previous_connection(conn, brand_id)
+    first_time = previous is None or previous["status"] == "disconnected"
+    if not first_time and not is_renewal(previous, accounts):
+        # 4a. Would replace a usable connection: wait for the agency.
+        replacement_id = replacements.store_pending(
+            conn, values=grant_values(token_key=settings.meta_token_key, source=meta.name, org_id=org_id,
+                                      brand_id=brand_id, grant=grant, accounts=accounts),
+            org_id=org_id, brand_id=brand_id, previous=previous, invitation_id=invitation_id,
+            ttl_hours=settings.pending_replacement_ttl_hours, label=ACTOR)
+        _use_link(conn, invitation_id, found["state_id"], None)
+        return finish("awaiting_approval", "instagram.replacement_requested",
+                      {"replacement_id": str(replacement_id), "connection_id": str(previous["id"]),
+                       "accounts": len(accounts)})
+    # 4b. First connection, or the same account again (a renewal).
     connection_id, single, removed = store_grant(
-        conn, token_key=request.app.state.settings.meta_token_key, source=meta.name, org_id=org_id,
-        brand_id=brand_id, grant=grant, accounts=accounts, connected_by=None, via_invitation=invitation_id)
+        conn, token_key=settings.meta_token_key, source=meta.name, org_id=org_id, brand_id=brand_id,
+        grant=grant, accounts=accounts, connected_by=None, via_invitation=invitation_id, actor_label=ACTOR)
+    _use_link(conn, invitation_id, found["state_id"], connection_id)
+    if single:
+        return finish("connected", "instagram.connected",
+                      {"connection_id": str(connection_id), "ig_user_id": single["id"],
+                       "scopes": list(grant.scopes), "read_only": True, "media_deleted": removed,
+                       "renewal": not first_time})
+    return finish("choose_account", "instagram.account_choice_needed",
+                  {"connection_id": str(connection_id), "accounts": len(accounts)})
+
+
+def _use_link(conn: Connection, invitation_id: UUID, state_id: UUID, connection_id: UUID | None) -> None:
+    """The link is used up; its other open states can no longer complete.
+    Safe under the link's lock: every other writer of these states takes it
+    first."""
     conn.execute(text("UPDATE instagram_invitations SET used_at = now(), connection_id = :c WHERE id = :id"),
                  {"c": connection_id, "id": invitation_id})
     conn.execute(
         text("UPDATE instagram_invitation_states SET consumed_at = now(), outcome = 'link_used'"
              " WHERE invitation_id = :id AND consumed_at IS NULL AND id <> :state"),
-        {"id": invitation_id, "state": found["state_id"]},
+        {"id": invitation_id, "state": state_id},
     )
-    if single:
-        return finish("connected", "instagram.connected",
-                      {"connection_id": str(connection_id), "ig_user_id": single["id"],
-                       "scopes": list(grant.scopes), "read_only": True, "media_deleted": removed})
-    return finish("choose_account", "instagram.account_choice_needed",
-                  {"connection_id": str(connection_id), "accounts": len(accounts)})

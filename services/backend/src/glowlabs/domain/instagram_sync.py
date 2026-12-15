@@ -79,7 +79,10 @@ def normalize_media(meta: MetaApi, token: str, raw: dict[str, Any], *,
         try:
             values = meta.media_insights(token, media_id, wanted)
         except MetaError as exc:
-            if exc.code == "meta_token_invalid":
+            # A refused token, a rate limit or any other failure worth a retry
+            # ends the read: stored as ``request_failed`` it would never be
+            # read again (an import's checkpoint moves past it).
+            if exc.code == "meta_token_invalid" or exc.retryable:
                 raise
             reason = "permission_not_granted" if exc.code == "meta_permission_missing" else "request_failed"
     for name in wanted or ALL_INSIGHTS:

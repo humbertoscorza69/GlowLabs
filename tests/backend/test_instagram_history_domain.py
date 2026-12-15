@@ -95,7 +95,7 @@ def test_items_without_id_or_timestamp_are_skipped_and_an_empty_page_ends_the_wa
     result, pages = walk(meta=meta)
     assert pages[0]["skipped"] == 3 and [i["ig_media_id"] for i in pages[0]["items"]] == [good["id"]]
     assert pages[1] == {"index": 1, "items": [], "has_more": False, "next_cursor": None,
-                        "provider_media_count": 140, "skipped": 0}
+                        "provider_media_count": 140, "skipped": 0, "checkpoint": None}
     assert result["exhausted"] and result["items"] == 1
 
 

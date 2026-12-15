@@ -2220,6 +2220,16 @@
             ],
             "title": "Mode"
           },
+          "pending_replacement": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InstagramPendingReplacement"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "profile": {
             "anyOf": [
               {
@@ -3014,7 +3024,7 @@
         "type": "object"
       },
       "InstagramLinkResult": {
-        "description": "How this browser's last authorization from a link ended.",
+        "description": "How this browser's last authorization from a link ended. ``outcome``\nadds, for a link that would replace an existing connection:\n``awaiting_approval`` (the agency has not decided; ``username`` or\n``accounts`` name what this browser authorized), then ``connected`` /\n``choose_account`` once approved, or ``not_approved`` once rejected,\nexpired or superseded.",
         "properties": {
           "accounts": {
             "anyOf": [
@@ -3262,6 +3272,93 @@
           "synced_at"
         ],
         "title": "InstagramMediaOut",
+        "type": "object"
+      },
+      "InstagramPendingReplacement": {
+        "description": "A client's authorization from a link that would replace the brand's\ncurrent connection, waiting for a member's approval. Never contains a\ntoken. Shown only to members allowed ``instagram:connect``.",
+        "properties": {
+          "current_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "not_connected",
+                  "needs_account_choice",
+                  "connected",
+                  "reauthorization_required",
+                  "disconnected"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Status"
+          },
+          "current_username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Username"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "imports_to_delete": {
+            "title": "Imports To Delete",
+            "type": "integer"
+          },
+          "invitation_id": {
+            "format": "uuid",
+            "title": "Invitation Id",
+            "type": "string"
+          },
+          "media_to_delete": {
+            "title": "Media To Delete",
+            "type": "integer"
+          },
+          "needs_account_choice": {
+            "title": "Needs Account Choice",
+            "type": "boolean"
+          },
+          "proposed_accounts": {
+            "items": {
+              "$ref": "#/components/schemas/InstagramAccountCandidate"
+            },
+            "title": "Proposed Accounts",
+            "type": "array"
+          },
+          "requested_at": {
+            "format": "date-time",
+            "title": "Requested At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "requested_at",
+          "expires_at",
+          "invitation_id",
+          "proposed_accounts",
+          "needs_account_choice",
+          "current_username",
+          "current_status",
+          "media_to_delete",
+          "imports_to_delete"
+        ],
+        "title": "InstagramPendingReplacement",
         "type": "object"
       },
       "InstagramSyncSubmitted": {
@@ -7409,6 +7506,132 @@
           }
         },
         "summary": "List Media",
+        "tags": [
+          "instagram"
+        ]
+      }
+    },
+    "/api/v1/orgs/{org_id}/brands/{brand_id}/instagram/pending-replacement/{replacement_id}/approve": {
+      "post": {
+        "operationId": "approve_replacement_api_v1_orgs__org_id__brands__brand_id__instagram_pending_replacement__replacement_id__approve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "brand_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Brand Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "replacement_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Replacement Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstagramConnectionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve Replacement",
+        "tags": [
+          "instagram"
+        ]
+      }
+    },
+    "/api/v1/orgs/{org_id}/brands/{brand_id}/instagram/pending-replacement/{replacement_id}/reject": {
+      "post": {
+        "operationId": "reject_replacement_api_v1_orgs__org_id__brands__brand_id__instagram_pending_replacement__replacement_id__reject_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "brand_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Brand Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "replacement_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Replacement Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstagramConnectionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reject Replacement",
         "tags": [
           "instagram"
         ]

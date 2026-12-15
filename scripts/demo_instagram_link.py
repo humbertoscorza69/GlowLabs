@@ -121,11 +121,32 @@ def main() -> None:
         fail(f"denial: outcome {outcome}, link {link(link_id)}")
     ok("client denies: reported to both sides, nothing connected, link still pending")
 
-    # 3. The client tries again and allows. A fresh state every time.
+    # 3. The client tries again and allows. A fresh state every time. The
+    #    brand is already connected to another account (the demo before this
+    #    one), so nothing changes until the agency approves.
+    before = agency.get(path).json()
     state = start(client, token)
     outcome = callback(client, {"code": "mock-code-history", "state": state})
     shown = client.get("/api/v1/meta/client-link/result").json()
     status = agency.get(path).json()
+    pending = status.get("pending_replacement")
+    if before["status"] == "connected":
+        if outcome != "awaiting_approval" or shown.get("outcome") != "awaiting_approval" or not pending:
+            fail(f"replacement: outcome {outcome}, client page {shown}, pending {pending}")
+        if status["username"] != before["username"] or link(link_id)["status"] != "used":
+            fail(f"replacement: the connection changed before approval ({status['username']})")
+        viewer, _ = signed_in("owner@boreal.test")
+        if viewer.post(f"{path}/pending-replacement/{pending['id']}/approve").status_code not in (403, 404):
+            fail("another organization could approve the replacement")
+        approved = agency.post(f"{path}/pending-replacement/{pending['id']}/approve")
+        if approved.status_code != 200:
+            fail(f"approving answered {approved.status_code}: {approved.text[:200]}")
+        ok(f"client allows another account: client page says waiting for the agency; @{before['username']}"
+           f" stays connected until a member approves (would delete {pending['media_to_delete']} stored"
+           f" media); another organization cannot approve; approved")
+        outcome = "connected"
+        shown = client.get("/api/v1/meta/client-link/result").json()
+        status = agency.get(path).json()
     if outcome != "connected" or shown.get("outcome") != "connected" or not shown.get("username"):
         fail(f"authorization: outcome {outcome}, client page {shown}")
     if status["status"] != "connected" or status["username"] != shown["username"] or link(link_id)["status"] != "used":

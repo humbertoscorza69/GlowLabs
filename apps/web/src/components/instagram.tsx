@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { InstagramMediaTable, InstagramProfile } from "@/components/instagram-data";
 import { HistoryPanel } from "@/components/instagram-history";
 import { ClientLinks } from "@/components/instagram-link";
+import { ReplacementPanel } from "@/components/instagram-replacement";
 import { ErrorMessage, usePolling } from "@/components/ui";
 import { useLocale } from "@/i18n/LocaleProvider";
 import { type Job, api } from "@/lib/api";
@@ -20,6 +21,7 @@ import {
   syncIsActive,
 } from "@/lib/instagram";
 import { MEDIA_PAGE, hasMoreMedia } from "@/lib/instagram-history";
+import { showReplacement } from "@/lib/instagram-replacement";
 
 type Authorization = { authorization_url: string };
 type Submitted = { job_id: string; status: string; already_running: boolean };
@@ -51,10 +53,12 @@ export function InstagramSection({
   const [loadingMore, setLoadingMore] = useState(false);
   const [message, setMessage] = useState<Message | null>(null);
   const [error, setError] = useState<unknown>(null);
-  const [busy, setBusy] = useState<"" | "connect" | "select" | "sync" | "disconnect">("");
+  const [busy, setBusy] = useState<"" | "connect" | "select" | "sync" | "disconnect" | "approve" | "reject">("");
   const [confirming, setConfirming] = useState(false);
   const [choice, setChoice] = useState("");
   const [jobId, setJobId] = useState<string | null>(null);
+  // Raised after a decision on a replacement: the links list and the history look again.
+  const [refreshKey, setRefreshKey] = useState(0);
   const checkedLastJob = useRef(false);
   const lastStatus = useRef<string | null>(null);
 
@@ -190,6 +194,19 @@ export function InstagramSection({
       setMessage({ key: "instagram.disconnectedStatus", ok: true });
     });
 
+  // Approve or reject a client's replacement. Either way (also when refused) the connection,
+  // the links and the history are read again: the replacement may be gone or the connection changed.
+  const onDecide = (kind: "approve" | "reject", id: string) =>
+    run(kind, async () => {
+      try {
+        await api(`${base}/pending-replacement/${id}/${kind}`, { method: "POST" });
+        setMessage({ key: kind === "approve" ? "instagramReplacement.approvedStatus" : "instagramReplacement.rejectedStatus", ok: true });
+      } finally {
+        await reload();
+        setRefreshKey((value) => value + 1);
+      }
+    });
+
   const status = connection?.status;
   const syncing = jobId !== null;
   const expiry = connection ? expiryLabel(connection) : null;
@@ -231,6 +248,15 @@ export function InstagramSection({
         {message ? t(message.key) : ""}
       </p>
       <ErrorMessage error={error} />
+
+      {connection && canRead && showReplacement(connection.pending_replacement, canConnect) && (
+        <ReplacementPanel
+          replacement={connection.pending_replacement}
+          busy={busy}
+          onApprove={(id) => void onDecide("approve", id)}
+          onReject={(id) => void onDecide("reject", id)}
+        />
+      )}
 
       {!canRead && <p className="notice">{t("instagram.noPermission")}</p>}
       {canRead && !connection && !error && <p className="muted">{t("instagram.loading")}</p>}
@@ -336,7 +362,7 @@ export function InstagramSection({
             </div>
           )}
 
-          <HistoryPanel base={base} canSync={canSync} onFinished={() => void onHistoryFinished()} onMessage={onHistoryMessage} />
+          <HistoryPanel base={base} canSync={canSync} refreshKey={refreshKey} onFinished={() => void onHistoryFinished()} onMessage={onHistoryMessage} />
           {connection.profile && <InstagramProfile profile={connection.profile} />}
           {(connection.last_synced_at || mediaTotal > 0) && (
             <>
@@ -359,10 +385,10 @@ export function InstagramSection({
       )}
       {status !== "connected" && lastErrorNote}
       {connection && status === "reauthorization_required" && canRead && (
-        <HistoryPanel base={base} canSync={false} readOnly onFinished={() => void onHistoryFinished()} onMessage={onHistoryMessage} />
+        <HistoryPanel base={base} canSync={false} readOnly refreshKey={refreshKey} onFinished={() => void onHistoryFinished()} onMessage={onHistoryMessage} />
       )}
       {connection && connection.mode !== null && canRead && (
-        <ClientLinks base={base} canConnect={canConnect} onLinkUsed={() => void onExternalChange()} />
+        <ClientLinks base={base} canConnect={canConnect} refreshKey={refreshKey} onLinkUsed={() => void onExternalChange()} />
       )}
     </section>
   );

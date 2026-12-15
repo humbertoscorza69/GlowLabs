@@ -221,7 +221,9 @@ class LiveMeta:
         elif until is not None:
             params["until"] = str(int(until))
         body = self._get(urllib.parse.quote(ig_user_id, safe="") + "/media", params)
-        items = [row for row in body.get("data") or [] if isinstance(row, dict)][:limit]
+        # Never cut to ``limit``: the cursor already points past everything
+        # returned, so a cut item would be lost.
+        items = [row for row in body.get("data") or [] if isinstance(row, dict)]
         paging = body.get("paging") if isinstance(body.get("paging"), dict) else {}
         cursors = paging.get("cursors") if isinstance(paging.get("cursors"), dict) else {}
         cursor = cursors.get("after")

@@ -20,10 +20,13 @@ import {
 export function ClientLinks({
   base,
   canConnect,
+  refreshKey = 0,
   onLinkUsed,
 }: {
   base: string;
   canConnect: boolean;
+  /** Raised by the page after a decision on a replacement: read the list again. */
+  refreshKey?: number;
   /** A pending link was used (or finished its attempt): the connection may have changed. */
   onLinkUsed: () => void;
 }) {
@@ -58,6 +61,9 @@ export function ClientLinks({
   // While a link is waiting for the client, look every 3 seconds.
   const waiting = items?.some((item) => item.status === "pending") ?? false;
   usePolling(() => void load(), 3000, waiting);
+  useEffect(() => {
+    if (refreshKey > 0) void load();
+  }, [refreshKey, load]);
   useEffect(() => {
     setCopy("");
   }, [created]);

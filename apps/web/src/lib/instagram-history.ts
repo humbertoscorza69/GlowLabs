@@ -89,7 +89,7 @@ export const LINK_STATUSES = ["pending", "used", "expired", "revoked"] as const;
 /** Outcomes of a client authorization (shared by the link list and the public result page). */
 export const LINK_OUTCOMES = [
   "connected", "choose_account", "denied", "expired_state", "invalid_state", "link_revoked", "link_expired",
-  "link_used", "missing_permission", "no_account", "failed", "wrong_browser", "pending",
+  "link_used", "missing_permission", "no_account", "failed", "wrong_browser", "pending", "awaiting_approval",
 ] as const;
 export const EXPIRY_CHOICES_HOURS = [24, 72, 168] as const;
 export const MAX_ITEMS_LIMIT = 10000;

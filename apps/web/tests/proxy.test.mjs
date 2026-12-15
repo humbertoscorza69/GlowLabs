@@ -68,6 +68,11 @@ const api = http.createServer((req, res) => {
       res.end(JSON.stringify({ cookie: req.headers.cookie ?? null }));
       return;
     }
+    if (req.url.startsWith("/api/v1/meta/client-link/inspect")) {
+      res.writeHead(429, { "content-type": "application/json", "retry-after": "37" });
+      res.end(JSON.stringify({ error: { code: "rate_limited", message: "slow down", retryable: true, details: [] } }));
+      return;
+    }
     if (req.url.startsWith("/api/v1/meta/mock/dialog")) {
       res.writeHead(200, { "content-type": "text/html; charset=utf-8", "content-security-policy": "default-src 'none'" });
       res.end('<p id="mock-notice">This is not Meta</p>');
@@ -235,9 +240,17 @@ test("ordinary JSON requests pass through with cookies, CSRF and both Set-Cookie
   for (const [name, value] of [["cookie", "glowlabs_session=s"], ["x-csrf-token", "t"], ["idempotency-key", "k-1"]]) {
     assert.equal(record.headers[name], value);
   }
-  assert.equal(record.headers["x-forwarded-for"], undefined);
+  // The client address reaches the API for its rate limits, unchanged.
+  assert.equal(record.headers["x-forwarded-for"], "10.0.0.1");
   const exact = await call("POST", ["v1", "orgs", "exact"], { body: "x".repeat(JSON_LIMIT) });
   assert.equal(exact.status, 200, "a body of exactly the limit is accepted");
+});
+
+test("a 429 keeps its Retry-After, so the public pages can say how long to wait", async () => {
+  const response = await call("POST", ["v1", "meta", "client-link", "inspect"], { body: "{}", headers: { "content-type": "application/json" } });
+  assert.equal(response.status, 429);
+  assert.equal(response.headers.get("retry-after"), "37");
+  assert.equal((await response.json()).error.code, "rate_limited");
 });
 
 test("GET keeps its query and the answer is streamed with only the allowed headers", async () => {
@@ -248,6 +261,7 @@ test("GET keeps its query and the answer is streamed with only the allowed heade
   assert.equal(response.headers.get("x-content-type-options"), "nosniff");
   assert.equal(response.headers.get("x-internal"), null);
   assert.equal(reached("/api/v1/download/x")[0].url, "/api/v1/download/x?a=1&b=two");
+  assert.equal(reached("/api/v1/download/x")[0].headers["x-forwarded-for"], undefined, "none is invented");
 });
 
 test("a 303 redirect is passed through, not followed, with its query and Location", async () => {

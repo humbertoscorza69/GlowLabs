@@ -334,7 +334,11 @@
     "instagram_not_connected": "No hay ninguna cuenta de Instagram conectada.",
     "too_many_invitations": "Esta marca ya tiene 5 enlaces pendientes. Revoca uno o espera a que caduquen.",
     "import_not_active": "No hay ninguna importación en curso que cancelar.",
-    "meta_mode_mismatch": "La conexión guardada se hizo en otro modo (prueba o real). Desconecta y vuelve a conectar."
+    "meta_mode_mismatch": "La conexión guardada se hizo en otro modo (prueba o real). Desconecta y vuelve a conectar.",
+    "replacement_not_pending": "Este reemplazo ya no está pendiente: se aprobó, se rechazó o lo sustituyó uno más reciente. Se actualizó la página.",
+    "replacement_expired": "El reemplazo caducó antes de decidirlo. Recházalo y envía un enlace nuevo al cliente.",
+    "connection_changed": "La conexión de la marca cambió después de que el cliente autorizara. Rechaza este reemplazo y envía un enlace nuevo al cliente.",
+    "instagram_import_active": "Hay una importación de historial de la cuenta actual en curso. Cancela primero la importación y vuelve a aprobar."
   },
   "validation": {
     "generic": "{field}: el valor no es válido.",
@@ -925,7 +929,8 @@
     "no_account": "No se encontró ninguna cuenta profesional de Instagram",
     "failed": "La conexión falló",
     "wrong_browser": "La autorización volvió en un navegador distinto",
-    "pending": "Iniciado, sin terminar"
+    "pending": "Iniciado, sin terminar",
+    "awaiting_approval": "El cliente autorizó otra cuenta: necesitaba la aprobación de la agencia"
   },
   "instagramHistory": {
     "title": "Importación del historial",
@@ -1016,7 +1021,16 @@
     "statusLabel": "Estado de la conexión",
     "unknownResult": "No se reconoció el resultado. No se cambió nada.",
     "tryAgain": "Intentar de nuevo",
-    "loadingResult": "Cargando el resultado…"
+    "loadingResult": "Cargando el resultado…",
+    "rateLimited": "Desde tu conexión llegaron demasiadas solicitudes. No se cambió nada.",
+    "rateLimitedLink": "Se iniciaron demasiados intentos con este enlace en la última hora. No se cambió nada.",
+    "waitAbout": "Vuelve a intentarlo en unos {wait}.",
+    "waitLater": "Espera unos minutos y vuelve a intentarlo.",
+    "wait_s": "{n} s",
+    "wait_min": "{n} min",
+    "wait_h": "{n} h",
+    "retry": "Intentar de nuevo",
+    "awaitingAccountsTitle": "Autorizada desde este navegador"
   },
   "connectResult": {
     "connected": "Listo. Se conectó la cuenta de Instagram. Puedes cerrar esta página.",
@@ -1032,7 +1046,10 @@
     "failed": "No se pudo completar la conexión. No se conectó nada.",
     "wrong_browser": "La autorización volvió en un navegador distinto del que la inició. No se conectó nada.",
     "pending": "La autorización aún no ha terminado.",
-    "none": "No hay nada que mostrar aquí. Abre el enlace que te enviaron para empezar."
+    "none": "No hay nada que mostrar aquí. Abre el enlace que te enviaron para empezar.",
+    "awaiting_approval": "Gracias. Esta marca ya tiene una conexión de Instagram, así que la agencia debe confirmar el cambio. Tú no tienes que hacer nada más, y por ahora no se ha cambiado nada.",
+    "not_approved": "La agencia no aprobó este cambio, así que no se modificó nada. Si esperabas que funcionara, habla con la agencia.",
+    "rate_limited": "Desde tu conexión llegaron demasiadas solicitudes, así que este paso no se completó. No se conectó nada. Espera un momento e inténtalo de nuevo."
   },
   "connectStatus": {
     "connected": "Conectada",
@@ -1040,5 +1057,30 @@
     "not_connected": "Sin conectar",
     "disconnected": "Desconectada",
     "reauthorization_required": "Hay que renovar la autorización"
+  },
+  "instagramReplacement": {
+    "title": "Un cliente pidió conectar otra cuenta de Instagram",
+    "intro": "El cliente usó un enlace de conexión cuando esta marca ya estaba conectada. Todavía no ha cambiado nada: la conexión actual sigue igual hasta que apruebes.",
+    "current": "Conectada ahora",
+    "currentUnknown": "la cuenta actual",
+    "proposed": "Autorizada por el cliente",
+    "requestedAt": "Solicitado",
+    "expiresAt": "Decidir antes de",
+    "choiceNote": "El cliente autorizó varias cuentas. Si apruebas, elegirás cuál corresponde a la marca.",
+    "warningTitle": "Aprobar borra datos.",
+    "warning": "Se borra todo lo leído de {account}: {media} publicaciones guardadas y {imports} importaciones de historial. No se puede deshacer.",
+    "warningNothing": "No hay nada guardado de {account}, así que no se pierde nada, pero se reemplaza la conexión.",
+    "rejectNote": "Rechazar no cambia nada y descarta la autorización del cliente.",
+    "expired": "Ya pasó el plazo para decidir. Recházalo y envía un enlace nuevo al cliente.",
+    "approve": "Aprobar reemplazo",
+    "approving": "Aprobando…",
+    "reject": "Rechazar",
+    "rejecting": "Rechazando…",
+    "confirmTitle": "¿Reemplazar la conexión por {account}?",
+    "theNewAccounts": "las cuentas que autorizó el cliente",
+    "confirmBody": "Se borrarán para siempre la autorización y todas las publicaciones e importaciones guardadas de {account}.",
+    "approveConfirm": "Sí, aprobar y borrar",
+    "approvedStatus": "Reemplazo aprobado. La marca ahora usa la cuenta que autorizó el cliente.",
+    "rejectedStatus": "Reemplazo rechazado. No se cambió la conexión actual."
   }
 }

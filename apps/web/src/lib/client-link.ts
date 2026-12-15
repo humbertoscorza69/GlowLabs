@@ -62,7 +62,8 @@ export const linkViewKey = (view: LinkView): string =>
  * (instagram-history.ts) uses the same words; a unit test keeps both in step. */
 export const RESULT_OUTCOMES = [
   "connected", "choose_account", "denied", "expired_state", "invalid_state", "link_revoked", "link_expired",
-  "link_used", "missing_permission", "no_account", "failed", "wrong_browser", "pending", "none",
+  "link_used", "missing_permission", "no_account", "failed", "wrong_browser", "pending", "awaiting_approval",
+  "not_approved", "rate_limited", "none",
 ] as const;
 
 /** Message key of a result outcome; null for an unknown word (the caller shows a generic message). */
@@ -74,16 +75,52 @@ export function outcomeFromSearch(search: string): string | null {
   return value && /^[a-z_]{1,40}$/.test(value) ? value : null;
 }
 
-/** The outcome to show: the server's answer wins; the address only fills in while it loads. */
+/** The outcome to show: the server's answer wins; the address only fills in while it loads. The one
+ * exception: a callback the server refused for its rate leaves nothing stored (the answer is "none" or
+ * "pending"), and only the address knows why. */
 export function shownOutcome(result: Pick<ResultOut, "outcome"> | null, fromAddress: string | null): string | null {
+  if (result && fromAddress === "rate_limited" && (result.outcome === "none" || result.outcome === "pending")) {
+    return "rate_limited";
+  }
   return result?.outcome ?? fromAddress;
 }
+
+/** Accounts the result page may name: those of a choice, or what a waiting replacement would connect.
+ * Always only what the server returned for this browser. */
+export function shownAccounts(result: Pick<ResultOut, "outcome" | "accounts" | "username"> | null | undefined): string[] {
+  if (!result) return [];
+  if (result.outcome === "choose_account") return result.accounts ?? [];
+  if (result.outcome === "awaiting_approval") return result.accounts?.length ? result.accounts : result.username ? [result.username] : [];
+  return [];
+}
+
+/** Seconds of a Retry-After header (delay form only); null when absent or not a plausible number. */
+export function parseRetryAfter(value: string | null | undefined): number | null {
+  const text = (value ?? "").trim();
+  return /^\d{1,7}$/.test(text) ? Math.max(1, Number(text)) : null;
+}
+
+/** The wait as a short amount and unit, rounded up: 45 -> 45 s, 61 -> 2 min, 3601 -> 2 h. */
+export function waitParts(seconds: number | null | undefined): { n: number; unit: "s" | "min" | "h" } | null {
+  if (typeof seconds !== "number" || !Number.isFinite(seconds) || seconds <= 0) return null;
+  if (seconds <= 60) return { n: Math.ceil(seconds), unit: "s" };
+  if (seconds <= 3600) return { n: Math.ceil(seconds / 60), unit: "min" };
+  return { n: Math.ceil(seconds / 3600), unit: "h" };
+}
+
+/** A 429 with the code the API uses for its request limits. */
+export const isRateLimited = (error: { status?: number; code?: string } | null | undefined): boolean =>
+  error?.status === 429 && error.code === "rate_limited";
+
+/** The per-link cap (too many authorizations started from one link in an hour) versus the general rate. */
+export const isLinkRateLimited = (details: readonly { code: string }[] | null | undefined): boolean =>
+  Boolean(details?.some((detail) => detail.code === "link_rate_limited"));
 
 export function isConnected(result: Pick<ResultOut, "outcome" | "username"> | null | undefined): boolean {
   return result?.outcome === "connected" && Boolean(result.username);
 }
 
-/** The retry button goes back to the start page; the token is not kept, so the person opens the link again. */
+/** The retry button goes back to the start page, which reuses the token kept in this tab's sessionStorage (see keepForRetry); only the server decides whether a retry is possible. */
 export function canTryAgain(result: Pick<ResultOut, "can_retry"> | null | undefined): boolean {
   return result?.can_retry === true;
 }

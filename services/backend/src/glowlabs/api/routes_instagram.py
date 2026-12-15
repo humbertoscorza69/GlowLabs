@@ -27,6 +27,7 @@ from sqlalchemy import Connection, text
 
 from glowlabs.api.deps import DbConn, OrgContext, require_org, require_session
 from glowlabs.api.errors import ApiError, not_found
+from glowlabs.api.ratelimit import limit
 from glowlabs.api.routes_instagram_link import client_callback
 from glowlabs.api.schemas import InstagramAccountChoice
 from glowlabs.api.schemas_instagram import (
@@ -38,10 +39,11 @@ from glowlabs.api.schemas_instagram import (
 from glowlabs.db.engine import set_context
 from glowlabs.domain import instagram_sync
 from glowlabs.domain.permissions import role_can
-from glowlabs.instagram.grants import store_grant
+from glowlabs.instagram import replacements
+from glowlabs.instagram.grants import lock_brand, revoke_pending_links, stop_reads, store_grant
 from glowlabs.integrations.meta.api import PERMISSION_BASIC, MetaApi, MetaError
 from glowlabs.integrations.meta.mock import LABELS, SCENARIOS, get_meta
-from glowlabs.jobs.queue import audit, request_cancel, submit_job
+from glowlabs.jobs.queue import audit, submit_job
 from glowlabs.security import new_token, token_digest
 
 router = APIRouter(prefix="/api/v1/orgs/{org_id}/brands/{brand_id}/instagram", tags=["instagram"])
@@ -72,7 +74,8 @@ def _require_brand(ctx: OrgContext, brand_id: UUID) -> None:
         raise not_found("brand_not_found")
 
 
-def _view(request: Request, row: Any | None, brand_id: UUID) -> dict[str, Any]:
+def _view(request: Request, row: Any | None, brand_id: UUID,
+          pending: dict[str, Any] | None = None) -> dict[str, Any]:
     settings = request.app.state.settings
     base = {
         "brand_id": brand_id, "mode": settings.meta_mode, "status": "not_connected",
@@ -80,12 +83,13 @@ def _view(request: Request, row: Any | None, brand_id: UUID) -> dict[str, Any]:
         "insights_permission": False, "token_expires_at": None, "token_expiry_known": False,
         "profile": None, "connected_at": None, "disconnected_at": None, "last_synced_at": None,
         "last_sync_job_id": None, "last_error": None, "source": None, "connected_via_invitation": False,
+        "pending_replacement": pending,
     }
     if row is None:
         return base
     data = dict(row)
     return {
-        **base, **{k: data[k] for k in base if k in data},
+        **base, **{k: data[k] for k in base if k in data and k != "pending_replacement"},
         "insights_permission": "instagram_manage_insights" in (data["scopes"] or []),
         "connected_via_invitation": data.get("connected_via_invitation") is not None,
     }
@@ -107,7 +111,12 @@ def _audit(ctx_conn: Connection, *, org_id: UUID, user_id: UUID, email: str, act
 def get_connection(brand_id: UUID, request: Request, ctx: OrgContext = Depends(require_org)) -> dict:
     ctx.require("instagram:read")
     _require_brand(ctx, brand_id)
-    return _view(request, _connection(ctx.conn, brand_id), brand_id)
+    pending = None
+    if role_can(ctx.role, "instagram:connect"):
+        # Expired replacements are purged when somebody who could decide looks.
+        replacements.purge_expired(ctx.conn, org_id=ctx.org_id, brand_id=brand_id)
+        pending = replacements.view(ctx.conn, brand_id)
+    return _view(request, _connection(ctx.conn, brand_id), brand_id, pending)
 
 
 @router.post("/connect", response_model=InstagramAuthorization)
@@ -213,42 +222,38 @@ def disconnect(brand_id: UUID, request: Request, ctx: OrgContext = Depends(requi
     documents no call that revokes this kind of token, so the business that
     authorized the app removes it from its own connected apps (docs/instagram.md)."""
     ctx.require("instagram:connect")
+    # Lock order of glowlabs.instagram.grants: brand, links, states, jobs,
+    # then the connection.
+    lock_brand(ctx.conn, brand_id)
+    current = ctx.conn.execute(
+        text("SELECT id FROM instagram_connections WHERE brand_id = :brand AND status <> 'disconnected'"),
+        {"brand": brand_id},
+    ).first()
+    if current is None:
+        raise ApiError(409, "instagram_not_connected", "There is no connection to remove.")
+    revoked = revoke_pending_links(ctx.conn, brand_id, ctx.user_id)
+    # An import still running stops; its rows and media go with the rest.
+    stop_reads(ctx.conn, current.id, user_id=ctx.user_id, actor_label=ctx.email)
     row = ctx.conn.execute(
         text("UPDATE instagram_connections SET status = 'disconnected', token_ciphertext = NULL,"
              " token_expires_at = NULL, token_expiry_known = false, candidates = '[]',"
              " profile = NULL, disconnected_at = now(), last_error = NULL, updated_at = now()"
-             " WHERE brand_id = :brand AND status <> 'disconnected' RETURNING id, source"),
-        {"brand": brand_id},
-    ).first()
-    if row is None:
-        raise ApiError(409, "instagram_not_connected", "There is no connection to remove.")
-    # An import still running stops; its rows and media go with the rest.
-    for job_id in ctx.conn.execute(
-        text("SELECT job_id FROM instagram_imports WHERE connection_id = :id AND job_id IS NOT NULL"
-             " AND status IN ('queued', 'running', 'waiting')"), {"id": row.id},
-    ).scalars().all():
-        request_cancel(ctx.conn, job_id=job_id, user_id=ctx.user_id, actor_label=ctx.email)
+             " WHERE id = :id RETURNING id, source"),
+        {"id": current.id},
+    ).one()
+    discarded = replacements.discard(ctx.conn, org_id=ctx.org_id, brand_id=brand_id, reason="disconnected",
+                                     label=ctx.email, user_id=ctx.user_id)
     removed = ctx.conn.execute(
         text("DELETE FROM instagram_media WHERE connection_id = :id"), {"id": row.id}
     ).rowcount
     imports = ctx.conn.execute(
         text("DELETE FROM instagram_imports WHERE connection_id = :id"), {"id": row.id}
     ).rowcount
-    ctx.conn.execute(
-        text("UPDATE instagram_invitation_states s SET consumed_at = now(), outcome = 'link_revoked'"
-             " FROM instagram_invitations i WHERE s.invitation_id = i.id AND s.consumed_at IS NULL"
-             " AND i.brand_id = :brand AND i.revoked_at IS NULL AND i.used_at IS NULL"),
-        {"brand": brand_id},
-    )
-    revoked = ctx.conn.execute(
-        text("UPDATE instagram_invitations SET revoked_at = now(), revoked_by = :uid"
-             " WHERE brand_id = :brand AND revoked_at IS NULL AND used_at IS NULL AND expires_at > now()"),
-        {"uid": ctx.user_id, "brand": brand_id},
-    ).rowcount
     _audit(ctx.conn, org_id=ctx.org_id, user_id=ctx.user_id, email=ctx.email,
            action="instagram.disconnected", connection_id=row.id,
            data={"brand_id": str(brand_id), "source": row.source, "media_deleted": removed,
-                 "imports_deleted": imports, "invitations_revoked": revoked, "revoked_at_meta": False})
+                 "imports_deleted": imports, "invitations_revoked": revoked,
+                 "replacement_discarded": discarded, "revoked_at_meta": False})
     return _view(request, _connection(ctx.conn, brand_id), brand_id)
 
 
@@ -261,7 +266,8 @@ def _back(request: Request, outcome: str, brand_id: UUID | None = None) -> Redir
     return RedirectResponse(f"{base}{path}?instagram={outcome}", status_code=303)
 
 
-@callback_router.get("/oauth/callback", include_in_schema=False)
+@callback_router.get("/oauth/callback", include_in_schema=False,
+                     dependencies=[Depends(limit("callback"))])
 def oauth_callback(
     request: Request, conn: Connection = DbConn, state: str | None = None, code: str | None = None,
     error: str | None = None,
@@ -328,14 +334,22 @@ def oauth_callback(
         note("instagram.connection_failed", None, {"reason": "no_account"})
         return _back(request, "no_account", brand_id)
 
-    connection_id, single, _removed = store_grant(
+    # The member's own authorization wins over what clients may still do:
+    # the brand's pending links are revoked and a waiting replacement goes.
+    lock_brand(conn, brand_id)
+    revoked = revoke_pending_links(conn, brand_id, auth.user_id)
+    discarded = replacements.discard(conn, org_id=org_id, brand_id=brand_id, reason="member_authorized",
+                                     label=auth.email, user_id=auth.user_id)
+    connection_id, single, removed = store_grant(
         conn, token_key=request.app.state.settings.meta_token_key, source=meta.name, org_id=org_id,
-        brand_id=brand_id, grant=grant, accounts=accounts, connected_by=auth.user_id, via_invitation=None)
+        brand_id=brand_id, grant=grant, accounts=accounts, connected_by=auth.user_id, via_invitation=None,
+        actor_label=auth.email)
+    extra = {"invitations_revoked": revoked, "replacement_discarded": discarded, "media_deleted": removed}
     if single:
         note("instagram.connected", connection_id,
-             {"ig_user_id": single["id"], "scopes": list(grant.scopes), "read_only": True})
+             {"ig_user_id": single["id"], "scopes": list(grant.scopes), "read_only": True, **extra})
         return _back(request, "connected", brand_id)
-    note("instagram.account_choice_needed", connection_id, {"accounts": len(accounts)})
+    note("instagram.account_choice_needed", connection_id, {"accounts": len(accounts), **extra})
     return _back(request, "choose_account", brand_id)
 
 

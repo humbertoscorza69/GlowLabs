@@ -42,12 +42,20 @@ const JSON_MAX_BYTES = positiveInt(process.env.GLOWLABS_PROXY_JSON_MAX_BYTES, 10
 /** The API must start answering, and an upload must keep moving, within this time. */
 const UPSTREAM_TIMEOUT_MS = positiveInt(process.env.GLOWLABS_PROXY_TIMEOUT_MS, 120_000);
 
+/**
+ * `x-forwarded-for` is passed on as this server received it, so the API can
+ * rate-limit by client address. Next.js fills it with the socket peer only
+ * when the request has none, and keeps whatever a client sends: the API
+ * trusts it only as far as GLOWLABS_TRUSTED_PROXY_HOPS says (0 by default:
+ * not at all; 1 behind one reverse proxy that appends the address).
+ */
 const FORWARDED = [
   "cookie", "content-type", "accept", "origin", "x-csrf-token", "idempotency-key", "x-filename",
+  "x-forwarded-for",
 ];
 const RETURNED = [
   "content-type", "content-length", "content-disposition", "content-security-policy",
-  "x-content-type-options", "location",
+  "x-content-type-options", "location", "retry-after",
 ];
 
 type Context = { params: Promise<{ path: string[] }> };

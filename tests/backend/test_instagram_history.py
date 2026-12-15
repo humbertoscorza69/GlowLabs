@@ -114,7 +114,9 @@ def test_the_item_limit_pauses_and_a_resume_continues_from_the_checkpoint(
     assert resumed["item_limit"] == 2000  # the setting, not the previous run's limit
     done = drain(malice, ids, meta_settings, worker_engine)
     assert (done["status"], done["items_new"], done["exhausted"]) == ("completed", 137, True)
-    assert done["items_updated"] == 1  # the one-second overlap at the checkpoint
+    # The second at the checkpoint is read again but what is stored of it is
+    # passed over: nothing is stored or counted twice.
+    assert done["items_updated"] == 0 and done["items_seen"] == 137
     assert count(owner_engine, "instagram_media") == 137 and len(set(media_ids(owner_engine))) == 137
 
 
@@ -129,7 +131,7 @@ def test_a_killed_attempt_resumes_without_losing_or_duplicating_media(
     assert job_row(owner_engine, job_id)["status"] == "retry_wait"
     assert media_ids(owner_engine) == [m["id"] for m in HISTORY_MEDIA[:50]]
     done = drain(malice, ids, meta_settings, worker_engine)
-    assert (done["status"], done["items_new"], done["items_updated"]) == ("completed", 137, 1)
+    assert (done["status"], done["items_new"], done["items_updated"]) == ("completed", 137, 0)
     assert sorted(media_ids(owner_engine)) == sorted(m["id"] for m in HISTORY_MEDIA)
     assert job_row(owner_engine, job_id)["attempt"] == 2
 
@@ -154,9 +156,17 @@ def test_a_rate_limited_page_waits_and_then_completes(malice, ids, meta_settings
     assert (waiting["status"], waiting["error_code"], waiting["rate_limit_hits"]) == (
         "waiting", "meta_rate_limited", 1)
     assert waiting["job_status"] == "retry_wait" and count(owner_engine, "instagram_media") == 50
-    started = time.monotonic()
+    job_id = waiting["job_id"]
+    # The provider's minimum wait (1 s): the retry was scheduled with a delay
+    # of at least 1 s, and the next attempt was not claimed before it.
+    wait = scalar(owner_engine, "SELECT (data ->> 'retry_delay_seconds')::float FROM audit_events"
+                  " WHERE job_id = :j AND action = 'job.retry_scheduled'", j=job_id)
+    assert wait >= 1.0
+    run_after = scalar(owner_engine, "SELECT run_after FROM jobs WHERE id = :j", j=job_id)
     done = drain(malice, ids, meta_settings, worker_engine, worker=worker)
-    assert time.monotonic() - started >= 0.5  # the provider's minimum wait (1 s) was honoured
+    claimed = scalar(owner_engine, "SELECT created_at FROM audit_events WHERE job_id = :j"
+                     " AND action = 'job.claimed' AND data ->> 'attempt' = '2'", j=job_id)
+    assert claimed >= run_after
     assert (done["status"], done["rate_limit_hits"], done["items_new"]) == ("completed", 1, 137)
 
 

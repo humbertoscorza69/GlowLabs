@@ -57,7 +57,8 @@ def prepare(engine: Engine, settings: Any, claim: Claim, job_input: dict[str, An
     with tenant_tx(engine, org_id=claim.organization_id) as conn:
         queue.report_progress(conn, claim, 0, STAGE)  # lease guard first
         history_store.mark_running(conn, job_id=claim.job_id)
-    return Prepared(meta=meta, history=history_store.task_for(row, claim.attempt))
+        task = history_store.task_for(conn, row, claim.attempt)
+    return Prepared(meta=meta, history=task)
 
 
 class PageSink:
@@ -126,6 +127,7 @@ class PageSink:
         return outcome
 
 
-def record_end(conn: Any, claim: Claim, status: str, error_code: str | None) -> None:
+def record_end(conn: Any, claim: Claim, status: str, error_code: str | None,
+               token_ref: str | None = None) -> None:
     history_store.record_attempt_end(conn, org_id=claim.organization_id, job_id=claim.job_id,
-                                     status=status, error_code=error_code)
+                                     status=status, error_code=error_code, token_ref=token_ref)

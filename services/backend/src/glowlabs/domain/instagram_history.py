@@ -9,8 +9,18 @@ rule "a metric is a value or ``null`` with a reason" is the same.
 Resume rule: Meta documents that cursors must not be stored (they stop
 working once media is added or deleted) and documents ``until`` on
 ``GET /{ig-user}/media``. Inside one attempt the cursor is followed; every new
-attempt and every resumed run starts at ``until = oldest stored + 1 s`` with
-no cursor, and deduplication on the media id absorbs the overlap.
+attempt and every resumed run starts at ``until = checkpoint + 1 s`` with no
+cursor. The checkpoint is the oldest timestamp read so far (stored or
+skipped). The second at the checkpoint is therefore read again: the media of
+it already stored (``known_ids``) and the skipped items of it already counted
+(``boundary_skipped``) are passed over, neither stored, counted nor charged to
+the run's limit, so every run with a limit of at least one either reads
+something new or reaches the end.
+
+Nothing a provider returns is dropped: a page larger than asked for is read
+whole (in chunks of at most ``MAX_PAGE_SIZE`` items per emitted page); when
+the run's limit ends inside a page the walk stops there, and the next run
+starts at that page's checkpoint again.
 """
 
 from __future__ import annotations
@@ -81,6 +91,12 @@ def page_problem(page: Any, *, expected_index: int | None = None,
     count = page.get("provider_media_count")
     if count is not None and not _count(count):
         return "invalid_result"
+    checkpoint = page.get("checkpoint")
+    if checkpoint is not None:
+        if not isinstance(checkpoint, dict) or parse_timestamp(checkpoint.get("at")) is None:
+            return "invalid_result"
+        if not _count(checkpoint.get("skipped")) or checkpoint["skipped"] > skipped:
+            return "invalid_result"
     seen: set[str] = set()
     for item in items:
         if item_problem(item) or parse_timestamp(item.get("timestamp")) is None:
@@ -133,45 +149,92 @@ def coverage_gaps(*, has_import: bool, exhausted: bool, items_seen: int, items_s
     return gaps
 
 
+def _second(moment: datetime | None) -> int | None:
+    return None if moment is None else int(moment.timestamp())
+
+
+def _checkpoint(entries: list[tuple[dict[str, Any] | None, datetime | None]]) -> dict[str, Any] | None:
+    """The oldest timestamp among ``entries`` and how many skipped ones are at
+    that second; ``None`` when no entry has a timestamp."""
+    times = [moment for _, moment in entries if moment is not None]
+    if not times:
+        return None
+    oldest = min(times)
+    skipped = sum(1 for item, moment in entries if item is None and _second(moment) == _second(oldest))
+    return {"at": oldest.isoformat(), "skipped": skipped}
+
+
 def run_history(meta: MetaApi, token: str, ig_user_id: str, scopes: list[str], until: int | None,
-                page_size: int, remaining: int,
-                emit_page: Callable[[dict[str, Any]], None]) -> dict[str, Any]:
+                page_size: int, remaining: int, emit_page: Callable[[dict[str, Any]], None], *,
+                known_ids: list[str] | tuple[str, ...] = (), boundary_skipped: int = 0) -> dict[str, Any]:
     """Read pages until the provider has no more or ``remaining`` media were
     read. ``until`` (Unix seconds) is where this attempt starts; ``None``
-    means the newest media. Raises ``MetaError`` when a call fails: every page
-    already emitted stays stored."""
+    means the newest media. ``known_ids`` and ``boundary_skipped`` describe
+    the second just before ``until`` as earlier runs left it. Raises
+    ``MetaError`` when a call fails: every page already emitted stays
+    stored."""
     profile = meta.get_profile(token, ig_user_id)
     if str(profile.get("id")) != ig_user_id:
         raise MetaError("meta_request_rejected")
     provider_count = profile.get("media_count") if _count(profile.get("media_count")) else None
     insights_granted = PERMISSION_INSIGHTS in scopes
     page_size = max(1, min(MAX_PAGE_SIZE, page_size))
+    known = set(known_ids)
+    boundary = None if until is None else until - 1
+    ignore_skipped = max(0, boundary_skipped) if boundary is not None else 0
+    seen_known: set[str] = set()
     cursor: str | None = None
     index = items_total = 0
+    budget = remaining
     exhausted = False
-    while remaining > 0:
-        limit = min(page_size, remaining)
+
+    def emit(entries: list[tuple[dict[str, Any] | None, datetime | None]], has_more: bool) -> None:
+        nonlocal index
+        items = [item for item, _ in entries if item is not None]
+        emit_page({"index": index, "items": items, "has_more": has_more,
+                   "next_cursor": cursor if has_more else None, "provider_media_count": provider_count,
+                   "skipped": len(entries) - len(items), "checkpoint": _checkpoint(entries)})
+        index += 1
+
+    while budget > 0:
+        # Ask for room for what will be passed over as well.
+        ignorable = len(known - seen_known) + ignore_skipped
+        limit = max(1, min(page_size, budget + ignorable))
         page = meta.list_media_page(token, ig_user_id, limit=limit, after=cursor,
                                     until=None if cursor else until)
-        raw_items = page.items[:limit]
-        items: list[dict[str, Any]] = []
-        seen: set[str] = set()
-        skipped = 0
+        raw_items = list(page.items)
+        entries: list[tuple[dict[str, Any] | None, datetime | None]] = []
+        ids: set[str] = set()
+        cut = False
         for raw in raw_items:
-            item = normalize_media(meta, token, raw, insights_granted=insights_granted)
-            if item is None or parse_timestamp(item.get("timestamp")) is None or item["ig_media_id"] in seen:
-                skipped += 1
+            raw_id = str(raw.get("id") or "") if isinstance(raw, dict) else ""
+            if raw_id and raw_id in known:
+                seen_known.add(raw_id)
                 continue
-            seen.add(item["ig_media_id"])
-            items.append(item)
+            if budget == 0:
+                cut = True  # the rest is read again by the next run, from the checkpoint
+                break
+            moment = parse_timestamp(raw.get("timestamp")) if isinstance(raw, dict) else None
+            item = None
+            if isinstance(raw, dict) and moment is not None and raw_id not in ids:
+                item = normalize_media(meta, token, raw, insights_granted=insights_granted)
+            if item is None and boundary is not None and _second(moment) == boundary and ignore_skipped:
+                ignore_skipped -= 1  # counted by an earlier run
+                continue
+            if item is not None:
+                ids.add(item["ig_media_id"])
+            entries.append((item, moment))
+            budget -= 1
         # An empty page ends the walk, whatever the cursor says: following it
         # could loop without reading anything.
-        cursor = page.next_cursor if raw_items else None
-        emit_page({"index": index, "items": items, "has_more": cursor is not None,
-                   "next_cursor": cursor, "provider_media_count": provider_count, "skipped": skipped})
-        index += 1
-        items_total += len(items)
-        remaining -= len(raw_items)
+        cursor = page.next_cursor if raw_items and not cut else None
+        has_more = cursor is not None
+        chunks = [entries[i:i + MAX_PAGE_SIZE] for i in range(0, len(entries), MAX_PAGE_SIZE)] or [[]]
+        for chunk in chunks:
+            emit(chunk, has_more)
+            items_total += sum(1 for item, _ in chunk if item is not None)
+        if cut:
+            break
         if cursor is None:
             exhausted = True
             break

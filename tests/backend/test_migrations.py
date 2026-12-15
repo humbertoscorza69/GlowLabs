@@ -6,7 +6,7 @@ from sqlalchemy import create_engine, text
 from glowlabs.db.migrate import alembic_config, upgrade
 from glowlabs.db.provision import provision
 
-HEAD = "0016"
+HEAD = "0017"
 
 EXPECTED_TABLES = {
     "users", "sessions", "organizations", "memberships", "brands",
@@ -15,6 +15,7 @@ EXPECTED_TABLES = {
     "conversation_events", "contacts", "reply_intents", "handoffs",
     "meta_oauth_states", "instagram_connections", "instagram_media",
     "instagram_invitations", "instagram_invitation_states", "instagram_imports",
+    "instagram_pending_replacements",
 }
 
 

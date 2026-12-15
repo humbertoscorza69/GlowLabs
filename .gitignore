@@ -19,6 +19,7 @@ __pycache__/
 node_modules/
 .next/
 .next-isolated/
+.next-pilot/
 out/
 *.tsbuildinfo
 next-env.d.ts

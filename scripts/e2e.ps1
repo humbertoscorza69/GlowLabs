@@ -45,6 +45,10 @@ $overrides = "GLOWLABS_DB_NAME=$database;GLOWLABS_STORAGE_ROOT=$storage;GLOWLABS
 $metaKeyBytes = New-Object byte[] 32
 [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($metaKeyBytes)
 $overrides += ";GLOWLABS_META_MODE=mock;GLOWLABS_META_TOKEN_KEY=$([Convert]::ToBase64String($metaKeyBytes))"
+# With TRUSTED_PROXY_HOPS=0 every browser of the suite is one address, so the public
+# endpoints' per-address limits are raised far above what the suite sends. The one
+# test of the rate-limited message intercepts the request instead of hitting the limit.
+$overrides += ';GLOWLABS_RATE_LIMIT_INSPECT_PER_ADDRESS=100000;GLOWLABS_RATE_LIMIT_START_PER_ADDRESS=100000;GLOWLABS_RATE_LIMIT_RESULT_PER_ADDRESS=100000;GLOWLABS_RATE_LIMIT_CALLBACK_PER_ADDRESS=100000;GLOWLABS_RATE_LIMIT_GLOBAL_PER_ENDPOINT=1000000'
 if ($Engine) { $overrides += ";GLOWLABS_DB_ENGINE=$Engine" }
 if ($Isolated) {
     $overrides += ';GLOWLABS_API_PORT=8200;GLOWLABS_WEB_PORT=3200;GLOWLABS_WEB_DIST_DIR=.next-isolated'

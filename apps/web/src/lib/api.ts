@@ -1,5 +1,6 @@
 /** Typed client for the GlowLabs API (through the same-origin proxy). */
 import type { components } from "./api-types.gen";
+import { parseRetryAfter } from "./client-link";
 
 export interface ErrorDetail {
   field: string;
@@ -11,6 +12,8 @@ export class ApiError extends Error {
     readonly status: number,
     readonly code: string,
     readonly details: ErrorDetail[] = [],
+    /** Seconds from the Retry-After header of a 429, when the server sent one. */
+    readonly retryAfter: number | null = null,
   ) {
     super(code);
   }
@@ -95,7 +98,7 @@ export async function api<T>(
 async function parse<T>(response: Response): Promise<T> {
   const payload = await response.json().catch(() => null);
   if (!response.ok) {
-    throw new ApiError(response.status, payload?.error?.code ?? "unknown", payload?.error?.details ?? []);
+    throw new ApiError(response.status, payload?.error?.code ?? "unknown", payload?.error?.details ?? [], parseRetryAfter(response.headers.get("retry-after")));
   }
   return payload as T;
 }

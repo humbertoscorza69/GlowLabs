@@ -102,6 +102,8 @@ class Worker:
         self.lease_seconds = lease_seconds or settings.worker_lease_seconds
         self.heartbeat_interval = heartbeat_interval or max(0.2, self.lease_seconds / 3)
         self.shutdown = threading.Event()
+        # Which stored token each running Instagram attempt read (by job).
+        self._token_refs: dict[uuid.UUID, str] = {}
 
     # -- main loop ----------------------------------------------------------
 
@@ -214,8 +216,9 @@ class Worker:
                 with tenant_tx(self.engine, org_id=claim.organization_id) as conn:
                     # Decrypted here, handed to the handler on its standard
                     # input, and kept nowhere else.
-                    task.update(meta=instagram_store.load_for_sync(
-                        conn, job_input=job_input, settings=self.settings))
+                    meta = instagram_store.load_for_sync(conn, job_input=job_input, settings=self.settings)
+                self._token_refs[claim.job_id] = meta.pop("token_ref")
+                task.update(meta=meta)
             except instagram_store.NotSyncable as exc:
                 with tenant_tx(self.engine, org_id=claim.organization_id) as conn:
                     queue.fail_attempt(
@@ -232,6 +235,7 @@ class Worker:
             prepared = history_worker.prepare(self.engine, self.settings, claim, job_input)
             if prepared is None:
                 return
+            self._token_refs[claim.job_id] = prepared.meta.pop("token_ref")
             task.update(meta=prepared.meta, history=prepared.history)
             sink = history_worker.PageSink(self.engine, claim, ig_user_id=prepared.meta["ig_user_id"],
                                            remaining=prepared.history["remaining"])
@@ -330,6 +334,7 @@ class Worker:
             raise StaleLeaseError()
 
         history = kind == instagram_history.KIND
+        token_ref = self._token_refs.pop(claim.job_id, None)
         if outcome.kind == "cancel":
             usage.outcome = "cancelled"
             with tenant_tx(self.engine, org_id=claim.organization_id) as conn:
@@ -412,10 +417,10 @@ class Worker:
             if kind == instagram_sync.KIND and status in ("failed", "dead_letter"):
                 instagram_store.record_failure(
                     conn, org_id=claim.organization_id, job_id=claim.job_id,
-                    error_code=str(error.get("code")),
+                    error_code=str(error.get("code")), token_ref=token_ref,
                 )
             if history:
-                history_worker.record_end(conn, claim, status, str(error.get("code")))
+                history_worker.record_end(conn, claim, status, str(error.get("code")), token_ref)
         logger.info("job %s attempt %s -> %s (%s)", claim.job_id, claim.attempt, status, error["code"])
 
     @staticmethod

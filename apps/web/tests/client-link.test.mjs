@@ -2,8 +2,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  canTryAgain, isConnected, isPublicPath, linkView, linkViewKey, outcomeFromSearch, resultKey, shownOutcome, tokenFromHash,
-  viewForStartError,
+  canTryAgain, isConnected, isLinkRateLimited, isPublicPath, isRateLimited, linkView, linkViewKey, outcomeFromSearch,
+  parseRetryAfter, resultKey, shownAccounts, shownOutcome, tokenFromHash, viewForStartError, waitParts,
 } from "../src/lib/client-link.ts";
 
 const TOKEN = "Abc_def-GHI0123456789xyzABCDEFGHIJKLMNOPQ";
@@ -69,4 +69,47 @@ test("the connect pages are public and nothing else is", () => {
   for (const path of ["/", "/login", "/brands", "/connected", "/connectx/result", "/brands/connect", "", null]) {
     assert.equal(isPublicPath(path), false, String(path));
   }
+});
+
+test("the three new outcomes have keys, and a refused callback shows as rate limited only when nothing else is known", () => {
+  for (const outcome of ["awaiting_approval", "not_approved", "rate_limited"]) assert.equal(resultKey(outcome), `connectResult.${outcome}`);
+  assert.equal(shownOutcome({ outcome: "none" }, "rate_limited"), "rate_limited");
+  assert.equal(shownOutcome({ outcome: "pending" }, "rate_limited"), "rate_limited");
+  // The server's answer wins over the address when it says something real.
+  assert.equal(shownOutcome({ outcome: "connected" }, "rate_limited"), "connected");
+  assert.equal(shownOutcome({ outcome: "none" }, "denied"), "none");
+  assert.equal(shownOutcome(null, "rate_limited"), "rate_limited");
+});
+
+test("a waiting replacement names only what the server returned for this browser", () => {
+  assert.deepEqual(shownAccounts({ outcome: "awaiting_approval", username: "cafe.nuevo" }), ["cafe.nuevo"]);
+  assert.deepEqual(shownAccounts({ outcome: "awaiting_approval", accounts: ["a", "b"], username: null }), ["a", "b"]);
+  assert.deepEqual(shownAccounts({ outcome: "awaiting_approval" }), []);
+  assert.deepEqual(shownAccounts({ outcome: "choose_account", accounts: ["a"] }), ["a"]);
+  assert.deepEqual(shownAccounts({ outcome: "not_approved", accounts: ["a"], username: "x" }), []);
+  assert.deepEqual(shownAccounts(null), []);
+});
+
+test("Retry-After is read as whole seconds or ignored, and the wait is rounded up to a readable unit", () => {
+  assert.equal(parseRetryAfter("37"), 37);
+  assert.equal(parseRetryAfter(" 5 "), 5);
+  assert.equal(parseRetryAfter("0"), 1);
+  for (const bad of [null, undefined, "", "soon", "-3", "1.5", "Wed, 21 Oct 2026 07:28:00 GMT", "99999999"]) assert.equal(parseRetryAfter(bad), null, String(bad));
+  assert.equal(waitParts(null), null);
+  assert.equal(waitParts(0), null);
+  assert.deepEqual(waitParts(1), { n: 1, unit: "s" });
+  assert.deepEqual(waitParts(60), { n: 60, unit: "s" });
+  assert.deepEqual(waitParts(61), { n: 2, unit: "min" });
+  assert.deepEqual(waitParts(3600), { n: 60, unit: "min" });
+  assert.deepEqual(waitParts(3601), { n: 2, unit: "h" });
+});
+
+test("only the API's own 429 is a rate limit; the per-link cap is told apart by its detail code", () => {
+  assert.equal(isRateLimited({ status: 429, code: "rate_limited" }), true);
+  assert.equal(isRateLimited({ status: 429, code: "other" }), false);
+  assert.equal(isRateLimited({ status: 409, code: "rate_limited" }), false);
+  assert.equal(isRateLimited(null), false);
+  assert.equal(isLinkRateLimited([{ field: "token", code: "link_rate_limited" }]), true);
+  assert.equal(isLinkRateLimited([]), false);
+  assert.equal(isLinkRateLimited(undefined), false);
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ErrorMessage, usePolling } from "@/components/ui";
 import { useLocale } from "@/i18n/LocaleProvider";
 import { api } from "@/lib/api";
@@ -30,6 +30,7 @@ export function HistoryPanel({
   base,
   canSync,
   readOnly = false,
+  refreshKey = 0,
   onFinished,
   onMessage,
 }: {
@@ -37,6 +38,8 @@ export function HistoryPanel({
   canSync: boolean;
   /** Only show what exists (the connection needs a new authorization, so nothing can be started). */
   readOnly?: boolean;
+  /** Raised by the page after a decision on a replacement: read the history again. */
+  refreshKey?: number;
   /** The import stopped moving: the connection and the stored posts may have changed. */
   onFinished: () => void;
   onMessage: (key: string, ok: boolean) => void;
@@ -66,6 +69,9 @@ export function HistoryPanel({
   }, [base, onFinished]);
   // One look on arrival, then every second while the import is moving.
   usePolling(() => void load(), 1000, active);
+  useEffect(() => {
+    if (refreshKey > 0) void load();
+  }, [refreshKey, load]);
 
   async function start() {
     const parsed = parseMaxItems(maxItems);

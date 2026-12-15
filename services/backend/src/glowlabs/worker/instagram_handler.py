@@ -57,12 +57,15 @@ def run_history_task(task: dict[str, Any], emit: Callable[[dict], None]) -> int:
         scopes = [str(s) for s in meta_task["scopes"]]
         until = None if history["until"] is None else int(history["until"])
         page_size, remaining = int(history["page_size"]), int(history["remaining"])
+        known_ids = [str(i) for i in history.get("known_ids") or []]
+        boundary_skipped = int(history.get("boundary_skipped") or 0)
     except (TypeError, KeyError, ValueError):
         emit({"type": "error", "code": "invalid_job_input", "retryable": False})
         return 2
     try:
         result = run_history(meta, token, ig_user_id, scopes, until, page_size, remaining,
-                             lambda page: emit({"type": "page", "page": page}))
+                             lambda page: emit({"type": "page", "page": page}),
+                             known_ids=known_ids, boundary_skipped=boundary_skipped)
     except MetaError as exc:
         message: dict[str, Any] = {"type": "error", "code": exc.code, "retryable": exc.retryable}
         if exc.retry_after_seconds is not None:

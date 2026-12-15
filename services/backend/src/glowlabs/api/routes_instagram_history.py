@@ -26,6 +26,7 @@ from glowlabs.api.schemas_instagram import (
     InstagramHistoryView,
 )
 from glowlabs.domain import instagram_history
+from glowlabs.instagram.grants import lock_brand
 from glowlabs.integrations.meta.mock import get_meta
 from glowlabs.jobs.queue import request_cancel, submit_job
 
@@ -148,7 +149,10 @@ def start_history(brand_id: UUID, request: Request, response: Response,
     if get_meta(settings) is None:
         raise ApiError(409, "meta_not_configured", "The Instagram connection is not configured.")
     body = body or InstagramHistoryStart()
-    # Locked: two requests at once cannot both start an import.
+    # Locked: two requests at once cannot both start an import, and an
+    # approval or disconnect cannot run in between (lock order of
+    # glowlabs.instagram.grants).
+    lock_brand(ctx.conn, brand_id)
     connection = _connection(ctx.conn, brand_id, lock=True)
     if connection is None or connection["status"] != "connected":
         raise ApiError(409, "instagram_not_connected", "Connect an Instagram account first.")
@@ -210,7 +214,11 @@ def cancel_history(brand_id: UUID, ctx: OrgContext = Depends(require_org)) -> di
     import can be resumed."""
     ctx.require("instagram:sync")
     _require_brand(ctx, brand_id)
-    connection = _connection(ctx.conn, brand_id, lock=True)
+    # No lock on the connection: the worker's page transaction locks job ->
+    # connection -> import, and request_cancel below locks the job. Holding
+    # the connection first would deadlock with it.
+    lock_brand(ctx.conn, brand_id)
+    connection = _connection(ctx.conn, brand_id)
     row = _latest(ctx.conn, connection["id"]) if connection is not None else None
     if row is None or row["status"] not in ACTIVE:
         if row is not None:

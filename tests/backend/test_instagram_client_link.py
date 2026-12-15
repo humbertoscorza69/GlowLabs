@@ -174,18 +174,26 @@ def test_a_replayed_state_changes_nothing(malice, meta_app, ids, meta_settings, 
     assert after == before and len(audit(owner_engine, "instagram.connected")) == 1
 
 
-def test_a_state_from_another_browser_is_refused(malice, meta_app, ids, meta_settings, owner_engine):
+def test_a_state_from_another_browser_is_refused_and_not_used_up(
+        malice, meta_app, ids, meta_settings, owner_engine):
     token, _ = create_link(malice, ids)
-    state = start_link(browser(meta_app), token)
+    legit = browser(meta_app)
+    state = start_link(legit, token)
+    before = rows(owner_engine, "SELECT * FROM instagram_invitation_states") + rows(
+        owner_engine, "SELECT * FROM instagram_invitations")
     assert outcome(callback(browser(meta_app), state, code="mock-code-ok"), meta_settings) == "invalid_state"
-    assert scalar(owner_engine, "SELECT outcome FROM instagram_invitation_states") == "wrong_browser"
     other = browser(meta_app)
-    second = start_link(browser(meta_app), token)
     other.post(LINK + "/start", json={"token": token})  # its own, different cookie
-    assert outcome(callback(other, second, code="mock-code-ok"), meta_settings) == "invalid_state"
+    assert outcome(callback(other, state, code="mock-code-two"), meta_settings) == "invalid_state"
+    # A third party holding the state's address changed nothing and used up nothing.
+    assert rows(owner_engine, "SELECT * FROM instagram_invitation_states WHERE id IN"
+                " (SELECT id FROM instagram_invitation_states ORDER BY created_at LIMIT 1)") == before[:1]
     assert count(owner_engine, "instagram_connections") == 0
     assert links(malice, ids)[0]["status"] == "pending"
     assert len(audit(owner_engine, "instagram.client_authorization_rejected")) == 2
+    assert "wrong_browser" in audit(owner_engine, "instagram.client_authorization_rejected")[0]["data"]
+    # The browser that started it still completes it.
+    assert outcome(callback(legit, state, code="mock-code-ok"), meta_settings) == "connected"
 
 
 def test_expired_link_and_expired_state(malice, meta_app, ids, meta_settings, owner_engine):
@@ -296,7 +304,12 @@ def test_media_survives_only_a_reauthorization_of_the_same_account(
     assert client_connect(meta_app, token, meta_settings)[2] == "connected"
     assert count(owner_engine, "instagram_media") == 3  # same account: kept
     token, _ = create_link(malice, ids)
-    assert client_connect(meta_app, token, meta_settings, code="mock-code-history")[2] == "connected"
+    # Another account through a link waits for the agency; nothing changes yet.
+    assert client_connect(meta_app, token, meta_settings, code="mock-code-history")[2] == "awaiting_approval"
+    assert count(owner_engine, "instagram_media") == 3
+    pending = status(malice, ids)["pending_replacement"]
+    approved = malice.post(base(ids) + f"/pending-replacement/{pending['id']}/approve")
+    assert approved.status_code == 200, approved.text
     assert count(owner_engine, "instagram_media") == 0  # another account: never mixed
     assert status(malice, ids)["username"] == "cafe.lumen.archive"
 
