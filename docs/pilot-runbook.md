@@ -99,6 +99,42 @@ Done by the owner in the Meta app dashboard. GlowLabs never sees the
 dashboard. Unified Login only; not the older Instagram Login or Facebook
 Login flows.
 
+### State of the Meta app on 2026-12-16
+
+Seen and changed in the owner's signed-in dashboard, with the owner's
+instruction. No secret was opened or read.
+
+- App `GlowLabs`, ID `1166756809170457`, business portfolio GlowLabs, mode
+  **In development / Unpublished**. One administrator. No testers and **no
+  Instagram Testers**.
+- Use cases present: Marketing API and Instagram API. Nothing was changed in
+  the Marketing API use case.
+- The dashboard's "Create new configuration" button only offers a fixed
+  template (`ads_management`, `ads_read`, `instagram_basic`,
+  `instagram_manage_messages`, `instagram_manage_comments`,
+  `instagram_content_publish`; no insights; not editable). **Not used.**
+  Answer to record question 1: with a custom configuration, messaging is
+  simply never selected.
+- Added to the app (Instagram API → Permissions and features):
+  `instagram_basic` and `instagram_manage_insights`, both "Ready for
+  testing" (standard access).
+- Created by hand (Facebook Login for Business → Configurations → Create
+  configuration): **"GlowLabs IG read-only pilot", Configuration ID
+  `4505712913091737`**. General; system-user access token; expiry **60
+  days**; asset Instagram accounts (required), nothing else; permissions
+  exactly `instagram_basic` and `instagram_manage_insights`. The dashboard
+  added no Page permission as a dependency. It shows the configuration as
+  "Instagram Login Compatible".
+- Redirect URL saved for it:
+  `https://app.glowlabsia.es/api/v1/meta/oauth/callback`.
+- The login address the dashboard generates carries `display=popup` and
+  `override_default_response_type=true`, which GlowLabs does not send
+  (it sends `response_type=code`). Unverified until the first real
+  authorization.
+- Empty in the app: deauthorize callback, data-deletion URL.
+
+The steps below are how it was done; kept for a rebuild.
+
 1. Use cases → "Manage messaging & content on Instagram" → Customize → **API
    setup with Unified login** → **Create new configuration**.
 2. Assets: the Instagram account. No ad account.
