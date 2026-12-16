@@ -70,28 +70,55 @@ dashboards:
   Hostinger".
 - The other project's tunnel (`SkyNet`) was not touched.
 
-Route, steps 2 to 4 still to do (each line is a change outside this PC):
+- Zone active on Cloudflare (registry delegation seen 2026-12-16).
+- Tunnel **`glowlabs-pilot`** created from the command line after
+  `cloudflared tunnel login` (authorized for `glowlabsia.es` only). Its
+  certificate and credentials are in `%USERPROFILE%\.cloudflared\`; never
+  in git or chat. Config: `.local\pilot	unnel.yml` (git-ignored). One
+  ingress rule: `app.glowlabsia.es` → `http://127.0.0.1:3300`, then 404.
+  PostgreSQL, the API port, the worker and storage are not routed.
+- DNS: proxied CNAME `app.glowlabsia.es` → the tunnel.
+- Zone firewall rule "GlowLabs pilot: client paths public, rest owner only"
+  (Security rules → Custom rules, action Block): on `app.glowlabsia.es`,
+  every path except `/connect*`, `/api/v1/meta/client-link/*`,
+  `/api/v1/meta/oauth/callback`, `/_next/static/*` and `/favicon.ico` is
+  blocked unless the request comes from the server's own public IPv4
+  address. **If that address changes, the owner is locked out of
+  `/login` until the rule is edited.** Cloudflare Access (e-mail login)
+  would be better; it needs the Zero Trust sign-up, which only the owner
+  can do.
 
-1. Add `glowlabsia.es` to the owner's Cloudflare account (free plan); copy
-   every existing record first (apex, `www`, the Meta verification TXT, any
-   mail record); then change the nameservers at the registrar.
-2. Create a tunnel `glowlabs-pilot` with one public hostname:
-   `app.glowlabsia.es` → `http://127.0.0.1:3300`. Nothing else is routed:
-   PostgreSQL, the API port, the worker and storage stay on loopback.
-3. Cloudflare Access on the hostname: **Bypass** for `/connect*`,
-   `/api/v1/meta/client-link/*`, `/api/v1/meta/oauth/callback` and
-   `/_next/static/*`; **Allow** the owner's and the partner's e-mail on
-   everything else. A client's browser then reaches only what the link
-   needs.
-4. Start with `-TrustedProxyHops 1`. Cloudflare appends the address it saw
-   to `X-Forwarded-For`; the web server passes the header on unchanged.
+Run and stop the tunnel (a separate process; the `Cloudflared` service of
+the other project is not involved):
+
+```powershell
+& "C:\Program Files (x86)\cloudflared\cloudflared.exe" tunnel --config .local\pilot	unnel.yml --no-autoupdate run
+```
+
+Stop it with Ctrl+C. With the tunnel or the stack down the public name
+answers with a Cloudflare error page.
+
+Checked on 2026-12-16, mock mode, stack started with
+`-PublicOrigin https://app.glowlabsia.es -TrustedProxyHops 1`:
+
+- `https://app.glowlabsia.es/connect` 200 with a certificate the client
+  accepts; callback 303; from the server's address also `/login` 200.
+- Through Cloudflare, 64 requests to `client-link/inspect` with a forged
+  `X-Forwarded-For` each time: 60 pass, 4 get 429 with `Retry-After`. So
+  the address Cloudflare appends is the one counted: `-TrustedProxyHops 1`
+  is right for this chain.
+- Ports 8300, 3300 and 65432 on the public name: no connection.
+- Cloudflare's rule simulator (a request not from the server's address):
+  `/login` 403 by the custom rule; `/connect` 200; callback 303.
+- **Not done: a request from a real device on another network.** The
+  fetch tools of this session run on the server itself.
+- Stack, tunnel and database stopped afterwards.
 
 Checked on loopback on 2026-12-15, mock mode, headers written as the edge
 would write them: 60 requests per address and minute, then 429 with
 `Retry-After`; a different left-hand (client-written) entry does not escape
 the limit; another address is not affected; two hosts of one IPv6 /64 share
-a bucket; a foreign `Origin` gets 403. **Not checked from outside**: needs
-the route above.
+a bucket; a foreign `Origin` gets 403.
 
 ## B. Meta app: Unified Login configuration
 
