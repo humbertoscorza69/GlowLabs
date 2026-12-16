@@ -56,7 +56,21 @@ Inspected, nothing changed:
   project (one hostname, not GlowLabs). It is left as it is. The pilot gets
   its own tunnel and its own process, started and stopped with the pilot.
 
-Proposed route, pending the owner (each line is a change outside this PC):
+Done on 2026-12-16, with the owner's approval and in the owner's signed-in
+dashboards:
+
+- `glowlabsia.es` added to the owner's Cloudflare account, free plan. The
+  registrar's list had exactly three records (apex A, `www` CNAME, the Meta
+  verification TXT); all three are in Cloudflare with the same values, **DNS
+  only** (the website sits behind its own Cloudflare; proxying it twice
+  breaks it). No DNSSEC delegation existed.
+- Nameservers at Hostinger changed from `byte`/`pixel.dns-parking.com` to
+  `pola.ns.cloudflare.com` and `venkat.ns.cloudflare.com`. To revert: at
+  Hostinger, DNS / Nameservers → "Utilice los servidores de nombres
+  Hostinger".
+- The other project's tunnel (`SkyNet`) was not touched.
+
+Route, steps 2 to 4 still to do (each line is a change outside this PC):
 
 1. Add `glowlabsia.es` to the owner's Cloudflare account (free plan); copy
    every existing record first (apex, `www`, the Meta verification TXT, any
