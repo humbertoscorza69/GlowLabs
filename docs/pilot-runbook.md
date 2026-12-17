@@ -179,6 +179,25 @@ The steps below are how it was done; kept for a rebuild.
    test users are not supported; it must be a real professional account.
    With standard access only accounts with a role on the app can authorize.
 
+### First live attempt, 2026-12-17
+
+Live stack on `https://app.glowlabsia.es`, a 2-hour link for "Pilot Brand"
+opened in the owner's Chrome (signed in to Facebook as the app administrator):
+
+- `/connect` showed the brand, the two permissions and the expiry;
+  "Continue to Instagram" opened Meta's "Facebook Login for Business" dialog
+  for the app `GlowLabs`. So Meta accepts the app ID, the configuration ID
+  and the redirect URI as sent.
+- The dialog offers the business portfolio `GlowLabs` and **no Instagram
+  account**: "Instagram Pro account required". Business settings →
+  Accounts → Instagram accounts of that portfolio: "No Instagram accounts
+  added". **Blocker**: nothing can be authorized until a professional
+  Instagram account is added there (it asks for that account's Instagram
+  sign-in; owner only).
+- Cancel on Meta's dialog came back to `/connect/result?outcome=denied`
+  with "The authorization was not given, so nothing was connected".
+- No token, profile, media or insight has been read from Meta yet.
+
 ## C. Live settings
 
 Typed by the operator into the PowerShell window that will start the pilot
