@@ -368,3 +368,49 @@ Not done; each needs the owner.
 6. Independent review of the 2026-12-15 changes (rate limits, approval,
    import fixes).
 7. Safari and a second machine: not tested.
+
+## G. After the pilot: App Review and advanced access
+
+Read from Meta's documentation and from the app dashboard on 2026-12-17.
+Nothing here has been submitted.
+
+**Today.** The app is Unpublished with standard access. Meta: apps in
+development mode "can only request permissions from role users". A client
+must be a **Tester** on the app (her Facebook user; invited from the app's
+roles, which for this app are edited in Meta Business Suite; she accepts the
+request). Roles page on 2026-12-17: one administrator, 0 testers, no pending
+invitation. The page also has "Instagram Testers"; Meta's pages for Facebook
+Login do not mention that role, so whether it matters here is unverified.
+
+Her Instagram account must be professional, connected to a Facebook Page on
+which she can do admin-level tasks, and in a business portfolio she can pick
+in Meta's dialog. If the dialog says "Instagram Pro account required", the
+portfolio she picked has no Instagram account (seen with the owner's own
+portfolio).
+
+**For customers without a role** the app needs advanced access to
+`instagram_basic` and `instagram_manage_insights`, then Live mode:
+
+| # | What | State on 2026-12-17 |
+| --- | --- | --- |
+| 1 | Business verification of the portfolio that owns the app ("required to get Advanced Access"); only a portfolio admin can do it | Not checked |
+| 2 | App settings → Basic: privacy policy URL, app icon 1024x1024, category, contact e-mail, data deletion instructions URL or callback | Privacy policy, terms, data deletion and category empty |
+| 3 | Privacy policy that says how a user requests deletion; a public page on `glowlabsia.es` | Missing (the site answers 404) |
+| 4 | App purpose set to clients, not "yourself or your own business" | Not checked |
+| 5 | One successful API call with each permission within 30 days before submitting (logged up to 2 days later) | None yet: no account has authorized |
+| 6 | Per permission: own usage description and a screencast of the whole login, including choosing the Instagram account | Not written |
+| 7 | Dependent permissions go in the same submission. Meta's permission list: `instagram_basic` depends on `pages_show_list` and `pages_read_user_content`; `instagram_manage_insights` on `instagram_basic`, `pages_read_engagement`, `pages_show_list` (second line read from a summary, verify in the dashboard) | The login configuration holds only the two Instagram permissions; check what the dashboard adds when requesting |
+| 8 | Reviewer access: a stable HTTPS address, step-by-step instructions, a test login for GlowLabs that is not a personal Meta account | The pilot address is limited to the connection pages and runs on the owner's PC only while started |
+| 9 | Data handling questions (asked once business verification is approved) | Not done |
+| 10 | After approval: switch to Live mode ("only ... after you have completed App Review") | Unpublished |
+| 11 | Every year: Data Use Checkup | Later |
+
+Meta's stated decision time: "within a week". Access Verification for tech
+providers was retired on 2026-10-09; business verification, App Review and
+the data handling duties remain. Limits: 3 submissions in progress.
+
+Open points for GlowLabs before submitting: a deauthorize callback and a
+data deletion path in the product (the app's fields are empty and the
+backend has no such endpoint checked against Meta); where reviewers sign in
+if the server is the owner's PC; whether Meta's own Instagram Login
+(`instagram_business_basic`) would need less. None is decided.
